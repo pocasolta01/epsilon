@@ -96,6 +96,9 @@ Epsilon stands on other people's work. For each feature, who made what:
 Each changed file is marked with `pocasolta:` comments; the full list with dates is in
 [`CHANGES-pocasolta.md`](CHANGES-pocasolta.md). Thank you to all of them.
 
+**How it was made:** code written with an AI assistant (Claude, by Anthropic), directed, reviewed and tested on
+real devices by pocasolta.
+
 ## Tested on
 
 Tests by pocasolta, December 2026, Epsilon builds 3 to 11 with Apollo (pocasolta build) 2 and 3.
