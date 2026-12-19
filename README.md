@@ -1,128 +1,159 @@
 # Epsilon
 
-**Epsilon — modified by pocasolta (2026), based on Artemis by ClassicOldSong and Moonlight by the Moonlight Game
-Streaming Project.** An Android client for streaming a PC's games and desktop (Apollo / Sunshine), like Moonlight,
-with the bitrate changing during the stream: by hand, or automatically when the connection struggles. Free software
-under the GNU GPL v3 ([`LICENSE.txt`](LICENSE.txt)), with **no warranty**. What was changed and when, and how to build
-it: [`CHANGES-pocasolta.md`](CHANGES-pocasolta.md). The original Artemis README follows below, unchanged.
+**Stream your PC's games and desktop to Android, with a bitrate that follows your connection while you play.**
 
-[English](#english) · [Español](#español)
+Epsilon is a modified version of [Artemis](https://github.com/ClassicOldSong/moonlight-android) (ClassicOldSong), which
+is a fork of [Moonlight](https://github.com/moonlight-stream/moonlight-android). **Modified by pocasolta (2026).** Free
+software under the GNU GPL v3, with no warranty.
 
-## English
+**[⬇ Download the latest APK](../../releases/latest)** · [Install](#install) · [Español](#español) ·
+[Credits](#credits) · [Tested on](#tested-on) · [All changes](CHANGES-pocasolta.md)
 
-**Install:** download `Epsilon-<version>.apk` from [Releases](../../releases/latest) on the phone and open it (Android
-asks to allow installs from your browser or file app once). Android phones and tablets, arm64. It installs beside
-Moonlight and Artemis (package `com.pocasolta.epsilon`); pair it with your PC as in Moonlight (PC's PIN in the Apollo / Sunshine
-web page).
+> [!IMPORTANT]
+> Live and automatic bitrate need the PC to run **[Apollo (pocasolta build)](https://github.com/pocasolta01/apollo-pocasolta)**
+> with an NVIDIA GPU (NVENC). With any other Apollo or Sunshine, Epsilon streams like Artemis at the bitrate set in
+> Settings.
 
-**Updates:** Settings → About → "Check for updates" looks for a newer release here and installs it (Android asks
-first). It only checks when you tap it.
+## What you get over Artemis
 
-**Live and automatic bitrate need the modified Apollo** (the `apollo-pocasolta` zip in the same release, swapped into an
-official [Apollo](https://github.com/ClassicOldSong/Apollo) install; NVIDIA NVENC). With any other Apollo or Sunshine,
-Epsilon works like Moonlight: the stream keeps the bitrate set in Settings (one notice per PC).
+- **Change the bitrate mid-stream.** Press Back during a stream → Quick Menu → **Bitrate**: a slider from 1 to 150 Mbps.
+  The PC applies it in about 0.2 s, with no new stream, no black screen and no key frame.
+- **Automatic bitrate**, on by default. Checked every second:
+  - **cuts fast** on lost frames, a rising or spiking round-trip time (RTT), a frozen picture, or a rise in packets
+    that error correction (FEC) has to rebuild;
+  - **climbs slowly**, and only while the picture really uses the bitrate (a still desktop doesn't push it up);
+  - never above the bitrate in Settings, never below 2 Mbps. Low latency wins over picture quality.
+- **Remembers each network.** It learns a starting bitrate for the home LAN, each Wi-Fi network and mobile data, also
+  when Tailscale or another VPN is on.
+- **Cuts get through a full link.** Connections to the PC are opened in advance, so a cut goes out at once even when
+  the video has filled the connection.
+- **Overlay line:** `Bitrate: auto 25 Mbps` / `manual` / `fixed`.
+- **Newer Moonlight core and fixes:** moonlight-common-c from December 2026 (faster FEC repair on ARM, better recovery
+  after lost frames, about 40 race and crash fixes), plus 10 fixes from Moonlight for Android: rumble on new Android,
+  Xbox Series pads, Android 16.1 keyboard capture, new key codes, no video producer throttling on Android 17, H.264
+  handling, controller LED and picture-in-picture crash fixes.
+- **Its own app:** installs beside Moonlight and Artemis. Settings → About → **Check for updates** installs new releases
+  from this page (SHA-256 checked).
+- **Everything Artemis has stays:** virtual display with Apollo, custom resolutions, touch and mouse modes, server
+  commands, clipboard sync and the rest ([Artemis's list](https://github.com/ClassicOldSong/moonlight-android#features)).
 
-**Source:** this repository, and `epsilon-source.zip` attached to each release. The modified Apollo, "Apollo (pocasolta build)":
-[pocasolta01/apollo-pocasolta](https://github.com/pocasolta01/apollo-pocasolta) (its source is also attached to the same releases).
+<!-- v12: when Epsilon 12 ships, move these lines into the list above and delete this block. -->
+> [!NOTE]
+> **Coming in Epsilon 12** (built and tested, not released yet):
+> - **One app for everyone:** `com.pocasolta.epsilon`, updated from this page with Check for updates. Updating from 11
+>   keeps your settings.
+> - **First-run setup screen** on a new install: what Epsilon adds, then resolution, frame rate and automatic bitrate.
+> - **Native full screen on a virtual display by default:** the device's own resolution and its top refresh rate (up to
+>   120 Hz); the PC makes a screen the shape of your device, so no black bars.
+> - **Automatic bitrate on by default**, with a maximum set by resolution: 50 Mbps at 1080p, up to 80 Mbps from 1440p.
+<!-- /v12 -->
+
+## Install
+
+1. On the phone, download `Epsilon-<version>.apk` from [Releases](../../releases/latest) and open it. Android asks once
+   to allow installs from your browser or file app.
+2. Android phones and tablets, 64-bit ARM (arm64). It installs beside Moonlight and Artemis.
+3. Pair it with your PC as in Moonlight: tap the PC, then type the PIN in the Apollo web page on the PC.
+4. For live and automatic bitrate, install [Apollo (pocasolta build)](https://github.com/pocasolta01/apollo-pocasolta)
+   on the PC. In Apollo's web page → Clients, give the new device "Launch Apps".
+
+**Updates:** Settings → About → **Check for updates**. It checks only when you tap it; Android asks before installing.
 
 ## Español
 
-**Instalar:** descarga `Epsilon-<versión>.apk` de [Releases](../../releases/latest) en el móvil y ábrelo (Android pide
-una vez permitir instalar desde el navegador o la app de archivos). Móviles y tabletas Android arm64. Se instala junto a
-Moonlight y Artemis (paquete `com.pocasolta.epsilon`); se empareja con el PC como en Moonlight (PIN en la página web de Apollo
-/ Sunshine del PC).
+**Epsilon** es una versión modificada de Artemis (y de Moonlight) **por pocasolta (2026)**: la tasa de bits cambia
+durante la partida, a mano o automáticamente según la conexión. Necesita
+[Apollo (pocasolta build)](https://github.com/pocasolta01/apollo-pocasolta) en el PC, con una gráfica NVIDIA; con otro
+Apollo o Sunshine funciona como Artemis, con la tasa fija de Ajustes.
 
-**Actualizaciones:** Ajustes → Acerca de → "Buscar actualizaciones" busca una versión nueva aquí y la instala (Android
-pregunta antes). Solo busca cuando lo tocas.
+**Instalar:** en el móvil, descarga `Epsilon-<versión>.apk` de [Releases](../../releases/latest) y ábrelo (Android pide
+una vez permitir instalar desde el navegador o la app de archivos). Android arm64; se instala junto a Moonlight y
+Artemis. Empareja con el PC como en Moonlight (PIN en la página web de Apollo del PC) y, en Apollo → Clients, da al
+dispositivo "Launch Apps".
 
-**La tasa de bits en vivo y automática necesita el Apollo modificado** (el zip `apollo-pocasolta` de la misma versión, puesto
-sobre una instalación oficial de [Apollo](https://github.com/ClassicOldSong/Apollo); NVIDIA NVENC). Con cualquier otro
-Apollo o Sunshine, Epsilon funciona como Moonlight: la sesión mantiene la tasa de Ajustes (un aviso por PC).
+**Actualizar:** Ajustes → Acerca de → **Buscar actualizaciones**. Solo busca cuando lo tocas; Android pregunta antes de
+instalar.
 
-**Código fuente:** este repositorio, y `epsilon-source.zip` en cada versión. El Apollo modificado, "Apollo (pocasolta build)":
-[pocasolta01/apollo-pocasolta](https://github.com/pocasolta01/apollo-pocasolta) (su código también va en las mismas versiones).
+**Tasa de bits:** atrás durante la sesión → menú rápido → **Bitrate** (deslizador o "Automático"). La automática viene
+activada y nunca pasa de la tasa de Ajustes.
 
-# Artemis Android
+## Credits
 
-Previously named Moonlight Noir
+Epsilon stands on other people's work. For each feature, who made what:
 
-An open source client for [Apollo](https://github.com/ClassicOldSong/Apollo)/[Sunshine](https://github.com/LizardByte/Sunshine).
+| Feature | Original work by pocasolta | Code or idea from (licence) |
+|---|---|---|
+| The app itself | Name, icon, package, update check, settings | [Artemis](https://github.com/ClassicOldSong/moonlight-android) by ClassicOldSong ([GPL-3.0](https://github.com/ClassicOldSong/moonlight-android/blob/moonlight-noir/LICENSE.txt)), a fork of [Moonlight for Android](https://github.com/moonlight-stream/moonlight-android) by Cameron Gutman and the Moonlight Game Streaming Project ([GPL-3.0](https://github.com/moonlight-stream/moonlight-android/blob/master/LICENSE.txt)) |
+| Live bitrate slider and overlay | Design and code (client side) | Talks to the `/bitrate` endpoint from [Vibepollo](https://github.com/Nonary/Vibepollo) (Nonary; endpoint by AsafMah, [PR #273](https://github.com/Nonary/Vibepollo/pull/273); [GPL-3.0](https://github.com/Nonary/Vibepollo/blob/master/LICENSE)) |
+| Automatic bitrate controller | Design and code: RTT rise and spike cuts, frozen-picture detection, FEC signal against each stream's own baseline, climbing only while the link carries the bitrate, cuts to the measured rate, connections opened in advance, tuning from real tests | Starting rules (loss thresholds, 1 s loop, cooldown, newest value wins) adapted from [Moonlight V+](https://github.com/qiin2333/moonlight-vplus) (qiin2333, [GPL-3.0](https://github.com/qiin2333/moonlight-vplus/blob/master/LICENSE.txt)); rewritten, no code copied |
+| Starting bitrate per network | Network key that sees through a VPN (route + real Wi-Fi, Ethernet or mobile network) | Idea and gateway + DNS fingerprint from [Diana](https://github.com/elestopa/moonlight-android) (elestopa, [GPL-3.0](https://github.com/elestopa/moonlight-android/blob/moonlight-noir/LICENSE.txt)); rewritten |
+| Bitrate in the PC's units | Mirrors the PC's own start-up arithmetic on the phone | Formula from [Sunshine](https://github.com/LizardByte/Sunshine)'s `rtsp.cpp` (LizardByte, [GPL-3.0](https://github.com/LizardByte/Sunshine/blob/master/LICENSE)) |
+| FEC repair counters | Counting rebuilt and lost video packets | Added to [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (Moonlight Game Streaming Project, [GPL-3.0](https://github.com/moonlight-stream/moonlight-common-c/blob/master/LICENSE.txt)), whose stats API it fills |
+| Newer moonlight-common-c | Rebase and JNI glue | Upstream moonlight-common-c (Cameron Gutman and contributors); Artemis's Apollo extensions by ClassicOldSong, re-applied |
+| Fixes from Moonlight for Android | Picking them and merging by hand into Artemis's code | Cameron Gutman (8 fixes), Etienne Haarsma (Xbox Series pads), T2Fat2Fly (rumble), in [moonlight-android](https://github.com/moonlight-stream/moonlight-android) |
+| Testing | All tests below, on real devices and an emulator | |
 
-Artemis Android will allow you to stream your collection of games from your Windows PC to your Android device,
-whether in your own home or over the internet.
+Each changed file is marked with `pocasolta:` comments; the full list with dates is in
+[`CHANGES-pocasolta.md`](CHANGES-pocasolta.md). Thank you to all of them.
 
-Artemis is currently the best fork of Moonlight with loads of optimizations for office usage.
+## Tested on
 
-A more seamless experience with virtual display will be Artemis paired with [Apollo](https://github.com/ClassicOldSong/Apollo).
+Tests by pocasolta, December 2026, Epsilon builds 3 to 11 with Apollo (pocasolta build) 2 and 3.
 
-# Features
+**Equipment**
 
-If you switch back to the main stream version, you'll be missing the following awesome features which are very unlikely to be added there:
+| Device | Role | Screen / stream | Network |
+|---|---|---|---|
+| Gaming PC, Windows 11, NVIDIA RTX 5080 | Host: Apollo (pocasolta build), NVENC HEVC | Virtual display shaped like each device | 2.5 GbE wired |
+| Samsung Galaxy S26 Ultra | Main phone | 3120×1440 @ 120 fps, HEVC, up to 80 Mbps | Wi-Fi 7, mobile data |
+| Samsung Galaxy A16 | Budget test phone | 2340×1080 @ 90 fps | Wi-Fi 5, 1×1 (5 GHz) |
+| Android emulator (1280×720) | Throttled-link and multi-device tests | 1280×720 @ 60 fps, HEVC | Emulated LAN and mobile |
+| UniFi Dream Router 7 + Express 7 (wired backhaul) | Home network | Wi-Fi 7 on 5 GHz and 6 GHz | 2.5 GbE between PC and access point |
+| Xbox Wireless Controller | Rumble test | Bluetooth to the S26 Ultra | |
 
-1. Custom virtual buttons with import and export support.
-2. [Custom resolutions](https://github.com/moonlight-stream/moonlight-android/pull/1349).
-3. Custom bitrates.
-4. [Multiple mouse mode switching](https://github.com/moonlight-stream/moonlight-android/pull/1304) (normal mouse, [multi-touch](https://github.com/moonlight-stream/moonlight-android/pull/1364), touchpad, disabled, local cursor mode).
-5. Optimized virtual gamepad skins and free joystick.
-6. External monitor mode.
-7. Joycon D-pad support.
-8. Simplified performance information display.
-9. [Game back menu](https://github.com/moonlight-stream/moonlight-android/pull/1171).
-10. Custom shortcut commands.
-11. Easy soft keyboard switching.
-12. Portrait mode.
-13. Display on top mode, useful for foldable phones.
-14. [Virtual touchpad space and sensitivity adjustment](https://github.com/moonlight-stream/moonlight-android/issues/1348#issuecomment-2236344729) for playing right-click view games, such as Warcraft.
-15. Force use device's own vibration motor (in case your gamepad's vibration is not effective).
-16. Gamepad debugging page to view gamepad vibration and gyroscope information, as well as Android kernel version information.
-17. Trackpad tap/scrolling support
-18. Natural track pad mode with touch screen
-19. Non-QWERTY keyboard layout support
-20. Quick Meta key with physical BACK button
-21. Frame rate lock fix for some devices
-22. Video scale mode: Fit/Fill/Stretch
-23. View pan/zoom support
-24. Rotate screen in-game
-25. Add option to quit app directly
-26. Samsung DeX scrolling support
-27. Proper click/scroll/right-click for trackpad on generic Android tablet when using local cursor
-28. Virtual Display integration with [Apollo](https://github.com/ClassicOldSong/Apollo)
-29. Server Command integration with [Apollo](https://github.com/ClassicOldSong/Apollo)
-30. Clipboard sync (requires Apollo)
-31. SBS 3D for external Displays (Using AI MiDaS v2 Lite)
+**Results**
 
-# Disclaimer
+| Test | Device and network | Result |
+|---|---|---|
+| Home Wi-Fi, game-like motion 90 s | S26 Ultra, LAN | **120 fps, ~72 Mbps, 0 frames lost**, RTT 2–5 ms |
+| Home Wi-Fi, game-like motion 90 s | A16, LAN, Wi-Fi 5 | **90 fps, ~28 Mbps, 0 frames lost**, RTT 3–10 ms (1–3 slow decodes a second: the phone's limit) |
+| Wi-Fi through Tailscale, motion | S26 Ultra | Auto climbed from its 20–27 Mbps start to **80 Mbps in ~44 s**, RTT 25–28 ms, 0 loss |
+| Still desktop | S26 Ultra, A16 | Auto **holds** (no free climb on a still picture) |
+| Mobile data through Tailscale, game-like motion 90 s | S26 Ultra | **0 frames lost.** RTT spike to 394 ms → cut to the measured rate (10 → 4.7 → 3.3 Mbps), sent in 0 ms; RTT back to ~60 ms in ~2 s, then climbed again to ~9 Mbps |
+| Mobile data, steady radio loss | S26 Ultra | FEC rebuilt 6–8.5 % of packets at every bitrate; the per-stream baseline ignored it: **no false cuts**, climbed to the 20 Mbps mobile limit in 36 s |
+| Real mobile stall (early build) | S26 Ultra | RTT up to 1464 ms, one second at 86 % loss, 1.4 s freeze; picture back by itself in ~12 s. This test led to the stall and RTT-spike cuts |
+| Guest Wi-Fi through Tailscale, motion 95 s | A16, 1080p | **0 frames lost, 0 FEC**, ~60 fps; small RTT rises (27 → 47–55 ms) gave a 6–8 Mbps sawtooth under the 10 Mbps limit |
+| Manual slider | S26 Ultra, Tailscale | 10 → 50 Mbps in **181 ms**, 50 → 5 Mbps in **160 ms**; no key frame, 0 lost, largest frame gap ≤ 51 ms |
+| Live changes on the encoder | Emulator, 2 streams | **59 changes, none with a reset or key frame**; the PC answered in 6–29 ms |
+| Bandwidth cap 4 and 6 Mbps | Emulator, mobile path | Frozen picture seen in 2–4 s, cut to the 2 Mbps floor in 15 s; picture back 1 s after the cap was lifted (see limits) |
+| Virtual display, no black bars | A16 (2340×1080), S26 Ultra (3120×1440) | Full screen, **no bars** with native resolution and a virtual display |
+| Picture-in-picture | A16 | Home → floating window, the stream keeps playing; back to full screen in the same session |
+| Controller rumble | S26 Ultra + Xbox Wireless Controller | **Felt** (strong, weak and both motors) |
+| Two devices, one extended desktop | A16 + emulator | One 3620×1080 Windows desktop; a window shows half on each device; either can leave first |
+| Public release from this page | A16 | APK and Windows zip SHA-256 matched; installed beside another copy; native stream with no bars, 0 lost, RTT 2–11 ms; "Check for updates": up to date |
+| Unit tests for the new code | PC | 50 of 50 pass (update check 4, connections 12, climb gate 13, FEC signal 17, PC units 4) |
 
-This is the `go away` version of Moonlight Android.
+**Not tested yet:** tablets, two real phones or tablets on one extended desktop (tested with a phone and the emulator),
+installing an update from inside the app, a real game (tests used a moving test page), HDR or AV1 with automatic
+bitrate, keyboard capture.
 
-I got kicked from Moonlight and Sunshine's Discord server literally for helping people out.
+**Known limits**
 
-This is what I got for finding a bug, opened an issue, getting no response, troubleshoot myself, fixed the issue myself, shared it by PR to the main repo hoping my efforts can help someone else during the maintainance gap.
+- After a cut, automatic bitrate can drop lower than the link needs (a 3–9 Mbps sawtooth on mobile data), and on
+  Wi-Fi it may cut on small RTT rises with no loss. Tuning continues.
+- On the emulator, a hard bandwidth cap froze the picture until the cap was lifted, even at 2 Mbps (likely key frames
+  too big for a shallow queue). Not seen on a phone so far.
+- Epsilon assumes Apollo's default FEC (20 %). If you change `fec_percentage` on the PC, the bitrate shown is off by
+  that much.
 
-Yes, I'm going away. Fixes and improvements on this fork are not necessarily be merged to the main repo either. I have also started [a fork of Sunshine called Apollo](https://github.com/ClassicOldSong/Apollo) and will add useful features that will never get merged by the main repo shortly. [Apollo](https://github.com/ClassicOldSong/Apollo) and [Moonlight Noir](https://github.com/ClassicOldSong/moonlight-android) will no longer be compatible with OG Sunshine and OG Moonlight eventually, but they'll work even better with much more carefully designed features.
+## Licence
 
-The main repo had stayed silent for 5 months, with nobody actually responding to issues, and people are getting totally no help besides the limited FAQ in their Discord server. I tried to answer issues and questions, solve problems within my ablilty but I got kicked out just for helping others.
+GNU General Public License v3 ([`LICENSE.txt`](LICENSE.txt)), like Artemis and Moonlight. **No warranty.** Modified by
+pocasolta (2026); every original copyright notice is kept. Source: this repository, and `epsilon-source.zip` in each
+release. Questions about Epsilon go to this repository's issues, not to Artemis or Moonlight.
 
-**PRs for feature improvements are welcomed here unlike the main repo, your ideas are more likely to be appreciated and your efforts are actually being respected. We welcome people who can and willing to share their efforts, helping yourselves and other people in need.**
+## Original README
 
-**Update**: They have contacted me and apologized for this incident, but the fact it **happened** still motivated me to start my own fork.
-
-## Downloads
-* [Download APK directly](https://github.com/ClassicOldSong/moonlight-android/releases)
-* [Use Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.limelight.noir%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FClassicOldSong%2Fmoonlight-android%22%2C%22author%22%3A%22ClassicOldSong%22%2C%22name%22%3A%22Artemis%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22nonRoot%5C%22%2C%5C%22matchGroutToUse%5C%22%3A%5C%22%241%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22v(.%2B)%5C%22%7D%22%7D) (recommended)
-
-## Building
-* Install Android Studio and the Android NDK
-* Run ‘git submodule update --init --recursive’ from within moonlight-android/
-* In moonlight-android/, create a file called ‘local.properties’. Add an ‘ndk.dir=’ property to the local.properties file and set it equal to your NDK directory.
-* Build the APK using Android Studio or gradle
-
-## Authors
-
-* [Cameron Gutman](https://github.com/cgutman)  
-* [Diego Waxemberg](https://github.com/dwaxemberg)  
-* [Aaron Neyer](https://github.com/Aaronneyer)  
-* [Andrew Hennessy](https://github.com/yetanothername)
-
-Moonlight is the work of students at [Case Western](http://case.edu) and was
-started as a project at [MHacks](http://mhacks.org).
+Epsilon is built on Artemis: see [Artemis's own README](https://github.com/ClassicOldSong/moonlight-android#readme) for
+everything it does, and [Moonlight for Android](https://github.com/moonlight-stream/moonlight-android#readme) for the
+project it comes from. Their download links are for those apps, not Epsilon.
