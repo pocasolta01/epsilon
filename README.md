@@ -48,6 +48,20 @@ software under the GNU GPL v3, with no warranty.
 > - **Automatic bitrate on by default**, with a maximum set by resolution: 50 Mbps at 1080p, up to 80 Mbps from 1440p.
 <!-- /v12 -->
 
+## Future plans
+
+Not built yet. Each one is measured on real devices and kept only if it helps.
+
+- **Smoother frame timing** (idea from [Diana](https://github.com/elestopa/moonlight-android)): release each frame for
+  the next screen refresh that can still show it, so Android doesn't silently drop one. For the Balanced frame pacing mode.
+- **Decoder stall restart** (from Diana): if no picture comes out for 1.5 s, restart the decoder and ask for a key frame.
+- **Bigger packets over a VPN** (from Diana): 1184-byte packets instead of 1024 when the link allows it (Tailscale),
+  about 15 % fewer packets per frame.
+- **Steadier sending from the PC:** see [Apollo (pocasolta build)](https://github.com/pocasolta01/apollo-pocasolta#future-plans).
+- **"Auto bitrate: favour" setting:** latency / balanced / picture quality, with the expected bitrate range for the
+  current network. Separate from frame pacing.
+- **Tweaks for mid-range phones** (from DerFlacco's work): async decoding, thread priorities. Only where tests show a gain.
+
 ## Install
 
 1. On the phone, download `Epsilon-<version>.apk` from [Releases](../../releases/latest) and open it. Android asks once
