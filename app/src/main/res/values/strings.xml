@@ -767,4 +767,35 @@
     <string name="update_downloading">Downloading… %1$d %%</string>
     <string name="title_about_epsilon">About Epsilon</string>
     <string name="summary_about_epsilon">Epsilon, modified by pocasolta (2026): live and automatic bitrate. Based on Artemis by ClassicOldSong and Moonlight by the Moonlight Game Streaming Project. Copyright © their authors. Free software under the GNU General Public License v3, with no warranty. Source code and list of changes: github.com/pocasolta01/epsilon (also as epsilon-source.zip with each release).</string>
+    <!-- Epsilon: first-run setup (fresh install only) -->
+    <string name="epsilon_setup_step">Step %1$d of %2$d</string>
+    <string name="epsilon_setup_intro_title">What Epsilon adds</string>
+    <string name="epsilon_setup_intro_sub">Everything Artemis does, plus:</string>
+    <string name="epsilon_setup_f1_title">Automatic bitrate</string>
+    <string name="epsilon_setup_f1">Follows your connection during the stream, always putting low latency first.</string>
+    <string name="epsilon_setup_f2_title">Live bitrate slider</string>
+    <string name="epsilon_setup_f2">Change the bitrate mid-stream: press Back during a stream, then Bitrate.</string>
+    <string name="epsilon_setup_f3_title">A screen shaped like your device</string>
+    <string name="epsilon_setup_f3">The PC makes a virtual screen the size of your device, so there are no black bars.</string>
+    <string name="epsilon_setup_f4_title">Several devices, one desktop</string>
+    <string name="epsilon_setup_f4">Stream to several devices at once, each on its own screen of one extended Windows desktop.</string>
+    <string name="epsilon_setup_f5_title">Updates in the app</string>
+    <string name="epsilon_setup_f5">Settings → About → Check for updates.</string>
+    <string name="epsilon_setup_note">Automatic bitrate and several devices need Apollo (pocasolta build) on the PC. With another server, Epsilon streams at a fixed bitrate.</string>
+    <string name="epsilon_setup_skip">Skip</string>
+    <string name="epsilon_setup_next">Next</string>
+    <string name="epsilon_setup_back">Back</string>
+    <string name="epsilon_setup_done">Done</string>
+    <string name="epsilon_setup_settings_title">Stream settings</string>
+    <string name="epsilon_setup_settings_sub">Chosen for this device. Change them if you like.</string>
+    <string name="epsilon_setup_resolution">Resolution</string>
+    <string name="epsilon_setup_native">Native full screen (%1$dx%2$d)</string>
+    <string name="epsilon_setup_fps">Frame rate</string>
+    <string name="epsilon_setup_fps_value">%1$d FPS</string>
+    <string name="epsilon_setup_auto">Automatic bitrate</string>
+    <string name="epsilon_setup_auto_on">Lowers the bitrate when the connection struggles and raises it again, never above the maximum.</string>
+    <string name="epsilon_setup_auto_off">Always streams at this bitrate.</string>
+    <string name="epsilon_setup_max_bitrate">Maximum bitrate: %1$d Mbps</string>
+    <string name="epsilon_setup_bitrate">Bitrate: %1$d Mbps</string>
+    <string name="epsilon_setup_later">You can change all of this later in Settings.</string>
 </resources>

@@ -41,8 +41,6 @@ public final class EpsilonUpdate {
     /** The public repository the updates come from ("owner/name"). */
     public static final String REPO = "pocasolta01/epsilon";
     public static final String REPO_URL = "https://github.com/" + REPO;
-    /** Only this package updates from {@link #REPO}; a copy built under another package has its own channel. */
-    public static final String PACKAGE = "com.pocasolta.epsilon";
 
     private static final long MAX_APK = 200_000_000L;
     private static final Pattern BUILD = Pattern.compile("pocasolta(\\d+)");

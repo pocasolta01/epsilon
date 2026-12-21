@@ -318,4 +318,35 @@
     <string name="update_downloading">Descargando… %1$d %%</string>
     <string name="title_about_epsilon">Acerca de Epsilon</string>
     <string name="summary_about_epsilon">Epsilon, modificada por pocasolta (2026): tasa de bits en vivo y automática. Basada en Artemis de ClassicOldSong y en Moonlight del Moonlight Game Streaming Project. Copyright © sus autores. Software libre bajo la Licencia Pública General de GNU v3, sin ninguna garantía. Código fuente y lista de cambios: github.com/pocasolta01/epsilon (también como epsilon-source.zip con cada versión).</string>
+    <!-- Epsilon: first-run setup (fresh install only) -->
+    <string name="epsilon_setup_step">Paso %1$d de %2$d</string>
+    <string name="epsilon_setup_intro_title">Qué añade Epsilon</string>
+    <string name="epsilon_setup_intro_sub">Todo lo que hace Artemis, y además:</string>
+    <string name="epsilon_setup_f1_title">Tasa de bits automática</string>
+    <string name="epsilon_setup_f1">Sigue a tu conexión durante la sesión, siempre con la latencia primero.</string>
+    <string name="epsilon_setup_f2_title">Tasa de bits en vivo</string>
+    <string name="epsilon_setup_f2">Cámbiala en plena sesión: pulsa Atrás durante la sesión y luego Tasa de bits.</string>
+    <string name="epsilon_setup_f3_title">Una pantalla con la forma de tu dispositivo</string>
+    <string name="epsilon_setup_f3">El PC crea una pantalla virtual del tamaño de tu dispositivo: sin franjas negras.</string>
+    <string name="epsilon_setup_f4_title">Varios dispositivos, un escritorio</string>
+    <string name="epsilon_setup_f4">Varios dispositivos a la vez, cada uno en su propia pantalla de un mismo escritorio extendido de Windows.</string>
+    <string name="epsilon_setup_f5_title">Actualizaciones en la app</string>
+    <string name="epsilon_setup_f5">Ajustes → Acerca de → Buscar actualizaciones.</string>
+    <string name="epsilon_setup_note">La tasa automática y los varios dispositivos necesitan Apollo (pocasolta build) en el PC. Con otro servidor, Epsilon usa una tasa de bits fija.</string>
+    <string name="epsilon_setup_skip">Saltar</string>
+    <string name="epsilon_setup_next">Siguiente</string>
+    <string name="epsilon_setup_back">Atrás</string>
+    <string name="epsilon_setup_done">Listo</string>
+    <string name="epsilon_setup_settings_title">Ajustes de la sesión</string>
+    <string name="epsilon_setup_settings_sub">Elegidos para este dispositivo. Cámbialos si quieres.</string>
+    <string name="epsilon_setup_resolution">Resolución</string>
+    <string name="epsilon_setup_native">Nativa a pantalla completa (%1$dx%2$d)</string>
+    <string name="epsilon_setup_fps">Fotogramas por segundo</string>
+    <string name="epsilon_setup_fps_value">%1$d FPS</string>
+    <string name="epsilon_setup_auto">Tasa de bits automática</string>
+    <string name="epsilon_setup_auto_on">Baja la tasa de bits cuando la conexión va mal y la vuelve a subir, nunca por encima del máximo.</string>
+    <string name="epsilon_setup_auto_off">Siempre usa esta tasa de bits.</string>
+    <string name="epsilon_setup_max_bitrate">Tasa de bits máxima: %1$d Mbps</string>
+    <string name="epsilon_setup_bitrate">Tasa de bits: %1$d Mbps</string>
+    <string name="epsilon_setup_later">Puedes cambiar todo esto luego en Ajustes.</string>
 </resources>

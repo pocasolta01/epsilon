@@ -32,21 +32,15 @@ software under the GNU GPL v3, with no warranty.
   after lost frames, about 40 race and crash fixes), plus 10 fixes from Moonlight for Android: rumble on new Android,
   Xbox Series pads, Android 16.1 keyboard capture, new key codes, no video producer throttling on Android 17, H.264
   handling, controller LED and picture-in-picture crash fixes.
-- **Its own app:** installs beside Moonlight and Artemis. Settings → About → **Check for updates** installs new releases
-  from this page (SHA-256 checked).
+- **First-run setup screen** on a new install: what Epsilon adds, then resolution, frame rate and automatic bitrate.
+- **Native full screen on a virtual display by default:** the device's own resolution and its top refresh rate (up to
+  120 Hz); the PC makes a screen the shape of your device, so no black bars.
+- **A bitrate limit that fits the screen by default:** 50 Mbps at 1080p, up to 80 Mbps from 1440p. Automatic bitrate
+  stays under it.
+- **Its own app** (`com.pocasolta.epsilon`): installs beside Moonlight and Artemis. Settings → About → **Check for
+  updates** installs new releases from this page (SHA-256 checked). Updating keeps your settings.
 - **Everything Artemis has stays:** virtual display with Apollo, custom resolutions, touch and mouse modes, server
   commands, clipboard sync and the rest ([Artemis's list](https://github.com/ClassicOldSong/moonlight-android#features)).
-
-<!-- v12: when Epsilon 12 ships, move these lines into the list above and delete this block. -->
-> [!NOTE]
-> **Coming in Epsilon 12** (built and tested, not released yet):
-> - **One app for everyone:** `com.pocasolta.epsilon`, updated from this page with Check for updates. Updating from 11
->   keeps your settings.
-> - **First-run setup screen** on a new install: what Epsilon adds, then resolution, frame rate and automatic bitrate.
-> - **Native full screen on a virtual display by default:** the device's own resolution and its top refresh rate (up to
->   120 Hz); the PC makes a screen the shape of your device, so no black bars.
-> - **Automatic bitrate on by default**, with a maximum set by resolution: 50 Mbps at 1080p, up to 80 Mbps from 1440p.
-<!-- /v12 -->
 
 ## Future plans
 
@@ -115,7 +109,7 @@ real devices by pocasolta.
 
 ## Tested on
 
-Tests by pocasolta, December 2026, Epsilon builds 3 to 11 with Apollo (pocasolta build) 2 and 3.
+Tests by pocasolta, December 2026, Epsilon builds 3 to 12 with Apollo (pocasolta build) 2 to 4.
 
 **Equipment**
 
@@ -148,7 +142,7 @@ Tests by pocasolta, December 2026, Epsilon builds 3 to 11 with Apollo (pocasolta
 | Controller rumble | S26 Ultra + Xbox Wireless Controller | **Felt** (strong, weak and both motors) |
 | Two devices, one extended desktop | A16 + emulator | One 3620×1080 Windows desktop; a window shows half on each device; either can leave first |
 | Public release from this page | A16 | APK and Windows zip SHA-256 matched; installed beside another copy; native stream with no bars, 0 lost, RTT 2–11 ms; "Check for updates": up to date |
-| Unit tests for the new code | PC | 50 of 50 pass (update check 4, connections 12, climb gate 13, FEC signal 17, PC units 4) |
+| Unit tests for the new code | PC | 56 of 56 pass (update check 4, connections 12, climb gate 13, FEC signal 17, PC units 4, first-run setup 6) |
 
 **Not tested yet:** tablets, two real phones or tablets on one extended desktop (tested with a phone and the emulator),
 installing an update from inside the app, a real game (tests used a moving test page), HDR or AV1 with automatic

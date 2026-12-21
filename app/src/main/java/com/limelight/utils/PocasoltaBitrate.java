@@ -47,7 +47,7 @@ public class PocasoltaBitrate {
         void onPocasoltaBitrateMessage(String text);
     }
 
-    private static final String TAG = "PJABR";
+    private static final String TAG = "EPSABR";
     private static final String PREFS = "pocasolta_bitrate";
 
     static final int TICK_MS = 1000;

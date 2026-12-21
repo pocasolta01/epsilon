@@ -309,9 +309,13 @@ public class StreamSettings extends AppCompatActivity {
                 fps = prefs.getString(PreferenceConfiguration.FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS);
             }
 
+            // Epsilon: with automatic bitrate the bitrate is its ceiling (50-80 Mbps by resolution, EpsilonSetup);
+            // without it, Moonlight's fixed default as before
+            boolean auto = prefs.getBoolean(PreferenceConfiguration.POCASOLTA_AUTO_BITRATE_PREF_STRING, true);
             prefs.edit()
                     .putInt(PreferenceConfiguration.BITRATE_PREF_STRING,
-                            PreferenceConfiguration.getDefaultBitrate(res, fps))
+                            auto ? com.limelight.utils.EpsilonSetup.ceilingKbps(res)
+                                    : PreferenceConfiguration.getDefaultBitrate(res, fps))
                     .apply();
         }
 
@@ -848,10 +852,7 @@ public class StreamSettings extends AppCompatActivity {
 
             // pocasolta: updates from Epsilon's GitHub releases, only when tapped
             _pref = findPreference("pref_check_update");
-            if (_pref != null && !com.limelight.utils.EpsilonUpdate.PACKAGE.equals(BuildConfig.APPLICATION_ID)
-                    && _pref.getParent() != null) {
-                _pref.getParent().removePreference(_pref);
-            } else if (_pref != null) {
+            if (_pref != null) {
                 _pref.setOnPreferenceClickListener(preference -> {
                     com.limelight.utils.EpsilonUpdate.checkAndAsk(requireActivity());
                     return true;

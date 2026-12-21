@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 and older (MaterialComponents theme); layout-v29 has the Material 3 switch -->
+<com.google.android.material.switchmaterial.SwitchMaterial xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:text="@string/epsilon_setup_auto"
+    android:fontFamily="sans-serif-medium"
+    android:textSize="16sp" />

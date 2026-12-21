@@ -281,6 +281,11 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         pcGridAdapter = new PcGridAdapter(this, PreferenceConfiguration.readPreferences(this));
 
         initializeViews();
+
+        // Epsilon: first-run setup, only on a fresh install
+        if (com.limelight.utils.EpsilonSetup.isPending(this)) {
+            startActivity(new Intent(this, EpsilonSetupActivity.class));
+        }
     }
 
     private void startComputerUpdates() {

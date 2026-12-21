@@ -14,7 +14,7 @@ It comes with **no warranty**. Every original copyright and licence notice is ke
 version is marked with `pocasolta:` or `Epsilon (pocasolta):` comments, and new classes are `Pocasolta*`.
 
 Base: Artemis 20.2.6 (branch `moonlight-noir`, commit `c5cf27f4`). Version of this copy: see `versionName` in
-`app/build.gradle` (20.2.6-pocasolta11 = Epsilon build 11; releases are tagged `v` + versionName, and the number after `pocasolta` is the versionCode the update check compares).
+`app/build.gradle` (20.2.6-pocasolta12 = Epsilon build 12; releases are tagged `v` + versionName, and the number after `pocasolta` is the versionCode the update check compares).
 
 ## What was changed, and when
 
@@ -32,6 +32,7 @@ Base: Artemis 20.2.6 (branch `moonlight-noir`, commit `c5cf27f4`). Version of th
 | 2026-12-19 | This file, the credit in `README.md`, and Settings -> "About Epsilon" (modified version, original authors, licence, no warranty). The in-app "Follow Update" link no longer points to a private update source. |
 | 2026-12-19 | Settings -> About -> "Check for updates": reads the latest release of `github.com/pocasolta01/epsilon` (GitHub's public API, no token; only when tapped), and if its build number is higher downloads the APK (checked against GitHub's sha256) into an Android install session; Android asks before installing (`utils/EpsilonUpdate.java`, permission `REQUEST_INSTALL_PACKAGES`). "Source code and changes" links to the repository. Artemis's "Software update" and "Follow update" links (to Artemis, another app) removed. |
 | 2026-12-19 | Build 11: package `com.pocasolta.epsilon` and signing key "pocasolta"; the new classes are `Pocasolta*`; the release key comes from `-PepsilonKey` (see below). "Check for updates" shows only in the `com.pocasolta.epsilon` package. The automatic-bitrate setting and what it learned are stored under new names, so they start from their defaults once. |
+| 2026-12-19 | Build 12: one package only (`com.pocasolta.epsilon`; the build option for another package is gone) and "Check for updates" for everyone. Log tag `EPSABR`. **Defaults for a fresh install** (`utils/EpsilonSetup.java`): the device's native panel size in landscape (largest display mode), its highest refresh rate up to 120, "Use Virtual Display" on, automatic bitrate on with a ceiling of 50 Mbps up to 1920x1080, 80 Mbps from 2560x1440 and in proportion between (rounded to 5 Mbps; 2340x1080 -> 60). Changing the resolution in Settings sets the bitrate to that ceiling while automatic bitrate is on (Moonlight's formula when it is off). **First-run setup** (`EpsilonSetupActivity`, English and Spanish), only on a fresh install, never over existing settings: page 1 "What Epsilon adds", page 2 resolution, frame rate (the display's own rates) and automatic bitrate with its maximum; Skip keeps the defaults. |
 
 Unit tests for the new classes are in `app/src/test/java/com/limelight/utils/Pocasolta*Test.java`.
 
@@ -48,6 +49,6 @@ Unit tests for the new classes are in `app/src/test/java/com/limelight/utils/Poc
   first.
 - Releases: tag `v<versionName>` (e.g. `v20.2.6-pocasolta11`), with one `.apk` asset; "Check for updates" reads the build
   number after `pocasolta` in the tag. The repository it reads is `EpsilonUpdate.REPO`;
-  the entry shows only in the `com.pocasolta.epsilon` package (a copy built with `-PepsilonAppId=` updates elsewhere).
+  the package is always `com.pocasolta.epsilon`.
 - `app/src/main/jni/moonlight-core/moonlight-common-c` is included as files (it has local commits that are not on
   any public server); its own `LICENSE.txt` is inside.

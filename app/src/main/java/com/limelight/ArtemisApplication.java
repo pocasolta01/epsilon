@@ -9,6 +9,13 @@ public class ArtemisApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Epsilon: defaults for a fresh install (before anything reads the preferences)
+        // (never fatal: without them the app simply keeps the normal defaults)
+        try {
+            com.limelight.utils.EpsilonSetup.initIfFresh(this);
+        } catch (RuntimeException e) {
+            LimeLog.warning("Epsilon: fresh install defaults not set: " + e);
+        }
         ProfilesManager profilesManager = ProfilesManager.getInstance();
         if (!profilesManager.load(this)) {
             Toast.makeText(this, R.string.profile_manager_failed_to_load, Toast.LENGTH_LONG).show();
