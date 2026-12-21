@@ -46,6 +46,62 @@ public class ProfilesManagerTest {
         deleteRecursively(profilesDir);
     }
 
+    /** Epsilon build 13: what is picked in the in-stream Bitrate menu is there in the next stream. */
+    @Test
+    public void settingChangedDuringAStreamIsKept() {
+        android.content.SharedPreferences main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        main.edit().clear().putString("pocasolta_auto_favour", "latency").putInt("seekbar_bitrate_kbps", 50000).commit();
+
+        manager.saveSetting(context, "pocasolta_auto_favour", "balanced");   // no profile: the main settings
+        assertEquals("balanced", main.getString("pocasolta_auto_favour", null));
+
+        SettingsProfile p = new SettingsProfile(UUID.randomUUID(), "Away", 0, 0, null);
+        manager.add(p);
+        manager.setActive(p.getUuid());
+        manager.saveSetting(context, "pocasolta_auto_favour", "quality");    // a profile: its own, main unchanged
+        manager.saveSetting(context, "seekbar_bitrate_kbps", 30000);
+        assertEquals("balanced", main.getString("pocasolta_auto_favour", null));
+
+        ProfilesManager.instance = null;   // the app starts again
+        manager = ProfilesManager.getInstance();
+        manager.load(context);
+        android.content.SharedPreferences next = manager.getOverlayingSharedPreferences(context);
+        assertEquals("quality", next.getString("pocasolta_auto_favour", null));
+        assertEquals(30000, next.getInt("seekbar_bitrate_kbps", 0));
+
+        manager.saveSetting(context, "pocasolta_auto_favour", "balanced");   // the same as main: follows main again
+        assertFalse(manager.getActive().getOptions().containsKey("pocasolta_auto_favour"));
+    }
+
+    /** Epsilon build 13: a file from an older build, once. */
+    @Test
+    public void oldFullCopiesFollowMainAfterTheUpdate() throws Exception {
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
+                .putString("list_fps", "120").putInt("seekbar_bitrate_kbps", 50000).commit();
+        String id = "11111111-2222-3333-4444-555555555555";
+        String json = "{\"profiles\":[{\"uuid\":\"" + id + "\",\"name\":\"Old\",\"options\":"
+                + "{\"list_fps\":\"60\",\"seekbar_bitrate_kbps\":50000}}],\"activeProfileId\":\"" + id + "\"}";
+        assertTrue(profilesDir.exists() || profilesDir.mkdirs());
+        File file = new File(profilesDir, "profiles.json");
+        java.nio.file.Files.write(file.toPath(), json.getBytes("UTF-8"));
+
+        assertTrue(manager.load(context));
+        assertEquals(java.util.Collections.singletonMap("list_fps", (Object) "60"), manager.getActive().getOptions());
+        assertEquals(json, new String(java.nio.file.Files.readAllBytes(new File(profilesDir, "profiles-before-13.json").toPath()), "UTF-8"));
+
+        // main changes: the profile follows, except where it has its own value
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putString("list_fps", "90").putInt("seekbar_bitrate_kbps", 80000).commit();
+        android.content.SharedPreferences now = manager.getOverlayingSharedPreferences(context);
+        assertEquals("60", now.getString("list_fps", ""));
+        assertEquals(80000, now.getInt("seekbar_bitrate_kbps", 0));
+
+        // only once: a value that happens to equal main's later stays the profile's own
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit().putString("list_fps", "60").commit();
+        assertTrue(manager.load(context));
+        assertEquals(1, manager.getActive().getOptions().size());
+    }
+
     @Test
     public void addAndRetrieveProfile() {
         SettingsProfile p = new SettingsProfile(UUID.randomUUID(), "Test", System.currentTimeMillis(), System.currentTimeMillis(), null);

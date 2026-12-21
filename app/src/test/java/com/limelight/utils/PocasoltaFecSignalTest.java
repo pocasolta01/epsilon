@@ -241,4 +241,17 @@ public class PocasoltaFecSignalTest {
         }
         assertTrue("baseline " + fec.base, fec.base > 5 && fec.base < 8.5);
     }
+
+    /** Build 13, S26 mobile data 2026-12-21: ~18 packets rebuilt a second at any bitrate; after a cut only the share grows. */
+    @Test
+    public void sameRepairsOverFewerPacketsIsNotWorse() {
+        for (int s = 0; s < 20; s++) {
+            second(1230, 18 + s % 5, 0);
+        }
+        for (int s = 0; s < 10; s++) {
+            assertEquals("second " + s, PocasoltaFecSignal.NONE, second(350, 17 + s % 6, 0));   // 5-6 % over a base of 1.6 %
+            assertEquals(0, fec.cut(60000), 0);
+        }
+        assertEquals("far more packets rebuilt still counts", PocasoltaFecSignal.HEAVY, second(350, 60, 0));
+    }
 }

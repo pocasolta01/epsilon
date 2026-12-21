@@ -19,6 +19,9 @@ import com.limelight.R;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.utils.PocasoltaDecoderWatch;
+import com.limelight.utils.PocasoltaShownStats;
+import com.limelight.utils.PocasoltaVsyncTarget;
 import com.limelight.utils.Stereo3DRenderer;
 import com.limelight.utils.TrafficStatsHelper;
 
@@ -201,6 +204,56 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int numFramesOut;
 
     private int targetFps = 0;
+
+    // pocasolta (build 13), ideas from elestopa's Diana: a refresh of its own for each frame (Balanced, Android 13+),
+    // what really reaches the screen, and a restart when the decoder silently stops giving frames back
+    private final PocasoltaVsyncTarget vsyncTarget = new PocasoltaVsyncTarget();
+    private volatile boolean vsyncTargeted;
+    private Object vsyncCallback;   // Choreographer.VsyncCallback (API 33+), choreographer thread only
+    private final PocasoltaShownStats shownStats = new PocasoltaShownStats();
+    private final PocasoltaDecoderWatch decoderWatch = new PocasoltaDecoderWatch();
+
+    /** Balanced pacing on Android 13+: "auto" = only on Realtek TV decoders (where Diana measured it), "on", "off". */
+    private boolean wantsVsyncTarget() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED
+                || Stereo3DRenderer.isActive || PreferenceConfiguration.VSYNC_TARGET_OFF.equals(prefs.vsyncTargetMode)) {
+            return false;
+        }
+        String name = null;
+        float hz = 60f;
+        try {
+            name = videoDecoder.getName();
+            hz = activity.getWindowManager().getDefaultDisplay().getRefreshRate();
+        } catch (RuntimeException ignored) {
+        }
+        boolean on = PreferenceConfiguration.VSYNC_TARGET_ON.equals(prefs.vsyncTargetMode) || MediaCodecHelper.isRealtekDecoder(name);
+        if (on && !PocasoltaVsyncTarget.fits(targetFps, hz)) {
+            LimeLog.info("Frame timing: " + targetFps + " fps is more than the " + hz + " Hz screen shows, usual path");
+            return false;
+        }
+        return on;
+    }
+
+    @TargetApi(33)
+    private final class VsyncTracker implements Choreographer.VsyncCallback {
+        @Override
+        public void onVsync(Choreographer.FrameData data) {
+            if (stopping) {
+                return;
+            }
+            Choreographer.FrameTimeline[] t = data.getFrameTimelines();
+            android.view.Display display = activity.getWindowManager().getDefaultDisplay();
+            if (t.length > 0) {
+                vsyncTarget.onVsync(t[0].getExpectedPresentationTimeNanos(), t[0].getDeadlineNanos(),
+                        t.length > 1 ? t[1].getExpectedPresentationTimeNanos() : 0,
+                        (long) (1e9f / Math.max(1f, display.getRefreshRate())), System.nanoTime());
+            }
+            // Frames decoded before the first vsync reading went into the queue
+            renderQueuedFrame(data.getFrameTimeNanos() - display.getAppVsyncOffsetNanos());
+            doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER);
+            Choreographer.getInstance().postVsyncCallback(this);
+        }
+    }
 
     private MediaCodecInfo findAvcDecoder() {
         MediaCodecInfo decoder = MediaCodecHelper.findProbableSafeDecoder("video/avc", MediaCodecInfo.CodecProfileLevel.AVCProfileHigh);
@@ -614,6 +667,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         videoDecoder.configure(format, renderTarget, null, 0);
 
+        if (!USE_FRAME_RENDER_TIME && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            // pocasolta (build 13): which frames really reached the screen (here, so it survives a decoder reset)
+            try {
+                videoDecoder.setOnFrameRenderedListener((codec, ptsUs, shownNs) -> shownStats.onShown(ptsUs, shownNs), null);
+            } catch (RuntimeException e) {
+                LimeLog.info("No frames-shown figures from this decoder: " + e);
+            }
+        }
+
         try { applySurfaceFrameRate(renderTarget, targetFps); } catch (Throwable ignored) {}
 
         try {
@@ -835,6 +897,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 nextInputBuffer = null;
                 nextInputBufferIndex = -1;
                 outputBufferQueue.clear();
+                vsyncTarget.reset();
 
                 // If we just need a flush, do so now with all threads quiesced.
                 if (codecRecoveryType.get() == CR_RECOVERY_TYPE_FLUSH) {
@@ -1082,6 +1145,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             frameTimeNanos -= activity.getWindowManager().getDefaultDisplay().getAppVsyncOffsetNanos();
         }
 
+        renderQueuedFrame(frameTimeNanos);
+
+        // Attempt codec recovery even if we have nothing to render right now. Recovery can still
+        // be required even if the codec died before giving any output.
+        doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER);
+
+        // Request another callback for next frame
+        Choreographer.getInstance().postFrameCallback(this);
+    }
+
+    private void renderQueuedFrame(long frameTimeNanos) {
         // Don't render unless a new frame is due. This prevents microstutter when streaming
         // at a frame rate that doesn't match the display (such as 60 FPS on 120 Hz).
         long actualFrameTimeDeltaNs = frameTimeNanos - lastRenderedFrameTimeNanos;
@@ -1115,6 +1189,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         }
                     }
 
+                    shownStats.onReleased();
                     lastRenderedFrameTimeNanos = frameTimeNanos;
                     activeWindowVideoStats.totalFramesRendered++;
                 } catch (IllegalStateException ignored) {
@@ -1129,13 +1204,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 }
             }
         }
-
-        // Attempt codec recovery even if we have nothing to render right now. Recovery can still
-        // be required even if the codec died before giving any output.
-        doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER);
-
-        // Request another callback for next frame
-        Choreographer.getInstance().postFrameCallback(this);
     }
 
     private void startChoreographerThread() {
@@ -1153,6 +1221,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         choreographerHandler.post(new Runnable() {
             @Override
             public void run() {
+                if (vsyncTargeted && Build.VERSION.SDK_INT >= 33) {
+                    VsyncTracker tracker = new VsyncTracker();
+                    vsyncCallback = tracker;
+                    Choreographer.getInstance().postVsyncCallback(tracker);
+                    return;
+                }
                 Choreographer.getInstance().postFrameCallback(MediaCodecDecoderRenderer.this);
             }
         });
@@ -1216,7 +1290,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 long lastOutputNs = System.nanoTime();
                 while (!stopping) {
                     /* LATEST_ONLY_LOW_LATENCY */
-                    if (!preferLowerDelays) {
+                    if (!preferLowerDelays && !vsyncTargeted) {   // build 13: with a refresh per frame, none is skipped here
                         try {
                             android.media.MediaCodec.BufferInfo __tmpInfo = new android.media.MediaCodec.BufferInfo();
                             int __idx = videoDecoder.dequeueOutputBuffer(__tmpInfo, 0);
@@ -1235,6 +1309,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                             if (__last >= 0) {
                                 long __nowNs = System.nanoTime();
+                                decoderWatch.onOutput(__nowNs);
+                                shownStats.onReleased();
                                 if (android.os.Build.VERSION.SDK_INT >= 21) {
                                     releaseWithPolicy(__last, System.nanoTime());} else {
                                     releaseWithPolicy(__last, System.nanoTime());}
@@ -1275,6 +1351,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             int lastIndex = outIndex;
 
                             numFramesOut++;
+                            decoderWatch.onOutput(System.nanoTime());
 
                             // aggiorna inter-arrival
                             if (lastDecoderPtsUs != 0L) {
@@ -1432,8 +1509,21 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 }
 
                                 activeWindowVideoStats.totalFramesRendered++;
+                                shownStats.onReleased();
                             }
                             else {
+                                // pocasolta (build 13): release it now, aimed at a refresh of its own (unless older
+                                // frames still wait in the queue: those go first)
+                                long targetNs = vsyncTargeted && outputBufferQueue.isEmpty()
+                                        ? vsyncTarget.pick(System.nanoTime()) : -1;
+                                if (targetNs >= 0) {
+                                    videoDecoder.releaseOutputBuffer(lastIndex, targetNs);
+                                    shownStats.onReleased();
+                                    activeWindowVideoStats.totalFramesRendered++;
+                                    updateDecodeLatencyStats(presentationTimeUs);
+                                    continue;   // the finally below still runs
+                                }
+
                                 // For balanced frame pacing case, the Choreographer callback will handle rendering.
                                 // We just put all frames into the output buffer queue and let it handle things.
 
@@ -1519,6 +1609,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // If we don't have an input buffer index yet, fetch one now
             while (nextInputBufferIndex < 0 && !stopping) {
                 nextInputBufferIndex = videoDecoder.dequeueInputBuffer(10000);
+                if (nextInputBufferIndex < 0 && !stopping
+                        && decoderWatch.stalled(System.nanoTime(), SystemClock.uptimeMillis() - startTime)) {
+                    // pocasolta (build 13): frozen without an error: restart it (the caller then asks for a key frame)
+                    LimeLog.warning("Decoder gave no frame back for 1.5 s and takes no input: restarting it");
+                    if (!codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESTART)) {
+                        codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_FLUSH, CR_RECOVERY_TYPE_RESTART);
+                    }
+                    break;
+                }
             }
 
             // Get the backing ByteBuffer for the input buffer index
@@ -1580,6 +1679,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void start() {
+        decoderWatch.onStart(System.nanoTime());
+        vsyncTargeted = wantsVsyncTarget();
+        LimeLog.info("Frame timing: pacing=" + prefs.framePacing + " refresh per frame=" + prefs.vsyncTargetMode
+                + " -> " + (vsyncTargeted ? "on" : "off"));
         startRendererThread();
         startChoreographerThread();
     }
@@ -1610,6 +1713,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                     // Deregister the frame callback (if registered)
                     Choreographer.getInstance().removeFrameCallback(MediaCodecDecoderRenderer.this);
+                    if (Build.VERSION.SDK_INT >= 33 && vsyncCallback != null) {
+                        Choreographer.getInstance().removeVsyncCallback((Choreographer.VsyncCallback) vsyncCallback);
+                    }
                 }
             });
         }
@@ -1887,6 +1993,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 (float)lastTwo.totalHostProcessingLatency / 10 / lastTwo.framesWithHostProcessingLatency)).append('\n');
                     }
                     sb.append(context.getString(R.string.perf_overlay_dectime, decodeTimeMs));
+                    if (shownStats.fps() >= 0) {
+                        sb.append('\n').append(context.getString(R.string.perf_overlay_shown, shownStats.fps(), shownStats.delayMs()));
+                    }
                 }
                 String fullLog = sb.toString();
                 if(prefs.enablePerfOverlay) {
@@ -1898,6 +2007,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     minDecodeTime = decodeTimeMs;
                     minDecodeTimeFullLog = fullLog;
                 }
+            }
+            long shownNow = System.nanoTime();
+            shownStats.flip(shownNow);
+            String shownLog = shownStats.takeLog(shownNow);
+            if (shownLog != null) {
+                LimeLog.info("Frame timing: " + (vsyncTargeted ? "on, " : "off, ") + shownLog + " " + vsyncTarget.takeStats()
+                        + " screen=" + vsyncTarget.refreshHz() + "Hz");
             }
             globalVideoStats.add(activeWindowVideoStats);
             lastWindowVideoStats.copy(activeWindowVideoStats);

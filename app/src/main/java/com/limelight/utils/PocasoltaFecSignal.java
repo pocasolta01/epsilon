@@ -40,6 +40,8 @@ final class PocasoltaFecSignal {
     static final double WARN_RISE = 2.0, WARN_REL = 0.5, WARN_Z = 4.0;
     static final double HEAVY_RISE = 6.0, HEAVY_REL = 1.0, HEAVY_Z = 5.0;
     static final int MIN_PACKETS = 100;        // fewer data packets in a second: that second's % says nothing
+    static final double COUNT_REL = 0.35, COUNT_Z = 2.0;   // build 13: a rise also needs this many more packets rebuilt
+    static final double COUNT_UP = 0.1, COUNT_DOWN = 0.2;  // build 13: that baseline follows a second by this share
     static final int WARN_SECONDS = 2;         // WARN this many seconds in a row before a light cut
     static final int BASE_INIT_PACKETS = 300;  // packets pooled for the first baseline
     static final double BASE_INIT_MAX = 12.0;  // a first reading above this (a start-up burst) is taken as 12
@@ -57,6 +59,9 @@ final class PocasoltaFecSignal {
     // The baseline (% of data packets rebuilt that this link shows anyway)
     private boolean baseKnown;
     double base;
+    // Build 13: and the packets rebuilt per second. Radio loss came at ~18 a second whatever the bitrate (S26, mobile data,
+    // 2026-12-21), so after a cut its share of the fewer packets doubled and Auto held or cut again for nothing.
+    double baseCount;
     private long poolVideo, poolRec;   // packets pooled until there are enough for one baseline reading
 
     // Judging the last FEC cut
@@ -86,6 +91,7 @@ final class PocasoltaFecSignal {
             warnRun = 0;
             baseKnown = false;
             base = 0;
+            baseCount = 0;
             poolVideo = poolRec = 0;
             checkPct = -1;
             accepted = 0;
@@ -103,6 +109,9 @@ final class PocasoltaFecSignal {
         level = levelNow();
         warnRun = level >= WARN ? warnRun + 1 : 0;
         judgeCut();
+        if (level < WARN) {
+            baseCount += (dRec - baseCount) * (dRec > baseCount ? COUNT_UP : COUNT_DOWN);
+        }
         return level;
     }
 
@@ -111,6 +120,8 @@ final class PocasoltaFecSignal {
         int l = classify(pct, dVideo);
         if (!baseKnown) {
             l = Math.min(l, DIRTY);
+        } else if (dRec <= baseCount + Math.max(COUNT_REL * baseCount, COUNT_Z * Math.sqrt(baseCount))) {
+            l = NONE;   // no more packets rebuilt than usual, only fewer sent
         }
         if (dFail > 0 && l < WARN) {
             l = WARN;

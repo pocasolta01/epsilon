@@ -280,6 +280,15 @@ public class MediaCodecHelper {
     }
 
 
+    /** pocasolta (build 13): Realtek decoders (many Android TVs). */
+    public static boolean isRealtekDecoder(String decoderName) {
+        if (decoderName == null) {
+            return false;
+        }
+        String n = decoderName.toLowerCase(java.util.Locale.ROOT);
+        return n.startsWith("omx.realtek") || n.startsWith("c2.realtek");
+    }
+
     private static boolean isPowerVR(String glRenderer) {
         return glRenderer.toLowerCase().contains("powervr");
     }

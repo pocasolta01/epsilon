@@ -41,10 +41,14 @@ public class PreferenceConfiguration {
 
     static final String RESOLUTION_PREF_STRING = "list_resolution";
     static final String FPS_PREF_STRING = "list_fps";
-    static final String BITRATE_PREF_STRING = "seekbar_bitrate_kbps";
+    public static final String BITRATE_PREF_STRING = "seekbar_bitrate_kbps";
     private static final String BITRATE_PREF_OLD_STRING = "seekbar_bitrate";
-    private static final String METERED_BITRATE_PREF_STRING = "seekbar_metered_bitrate_kbps";
+    public static final String METERED_BITRATE_PREF_STRING = "seekbar_metered_bitrate_kbps";
     static final String POCASOLTA_AUTO_BITRATE_PREF_STRING = "checkbox_pocasolta_auto_bitrate";
+    // pocasolta (build 13)
+    public static final String AUTO_FAVOUR_PREF_STRING = "pocasolta_auto_favour";
+    private static final String VSYNC_TARGET_PREF_STRING = "vsync_present";   // same name as Diana's
+    public static final String VSYNC_TARGET_AUTO = "auto", VSYNC_TARGET_ON = "on", VSYNC_TARGET_OFF = "off";
     private static final String ENABLE_ULTRA_LOW_LATENCY_PREF_STRING = "checkbox_ultra_low_latency";
     private static final String ENFORCE_DISPLAY_MODE_PREF_STRING = "checkbox_enforce_display_mode";
     private static final String USE_VIRTUAL_DISPLAY_PREF_STRING = "checkbox_use_virtual_display";
@@ -232,6 +236,8 @@ public class PreferenceConfiguration {
 
     public int width, height, bitrate;
     public boolean pocasoltaAutoBitrate;
+    public String autoFavour;       // what Auto favours when the link struggles: PocasoltaFavour
+    public String vsyncTargetMode = VSYNC_TARGET_AUTO;   // Balanced pacing: a refresh per frame
     public float fps;
 //    public String customBitrate;
     public boolean forceTightThresholds = false; // default off
@@ -849,6 +855,8 @@ private static int getFramePacingValue(Context context) {
 
         // pocasolta: live automatic bitrate (needs an Apollo with /bitrate, such as pocasolta's build); off = the fixed bitrate above, as before
         config.pocasoltaAutoBitrate = prefs.getBoolean(POCASOLTA_AUTO_BITRATE_PREF_STRING, true);
+        config.autoFavour = prefs.getString(AUTO_FAVOUR_PREF_STRING, com.limelight.utils.PocasoltaFavour.LATENCY.key);
+        config.vsyncTargetMode = prefs.getString(VSYNC_TARGET_PREF_STRING, VSYNC_TARGET_AUTO);
 
         String audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG);
         if (audioConfig.equals("71")) {

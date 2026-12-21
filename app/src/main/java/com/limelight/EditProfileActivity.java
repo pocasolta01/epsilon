@@ -19,10 +19,12 @@ import androidx.preference.PreferenceManager;
 
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
+import com.limelight.profiles.ProfilePrefs;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.SettingsProfile;
 import com.limelight.utils.UiHelper;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +33,7 @@ import java.util.UUID;
 public class EditProfileActivity extends AppCompatActivity {
     private String profileUuid;
     private SettingsProfile currentProfile;
-    private InMemorySharedPreferences inMemoryPrefs;
+    private ProfilePrefs inMemoryPrefs;   // Epsilon build 13: the profile's own values over the main settings
     private ProfilePreferenceFragment prefsFragment;
     private String pendingProfileName; // Holds new name for unsaved profiles
 
@@ -62,7 +64,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
             if (currentProfile != null) {
                 setTitle(getString(R.string.profile_manager_edit_profile) + currentProfile.getName());
-                inMemoryPrefs = new InMemorySharedPreferences(currentProfile.getOptions());
+                inMemoryPrefs = new ProfilePrefs(PreferenceManager.getDefaultSharedPreferences(this).getAll(), currentProfile.getOptions());
             } else {
                 Toast.makeText(this, R.string.profile_manager_profile_not_found, Toast.LENGTH_SHORT).show();
                 finish();
@@ -71,10 +73,10 @@ public class EditProfileActivity extends AppCompatActivity {
         } else {
             // Creating new profile
             setTitle(getString(R.string.profile_manager_new_profile));
-            inMemoryPrefs = new InMemorySharedPreferences(PreferenceManager.getDefaultSharedPreferences(this).getAll());
+            inMemoryPrefs = new ProfilePrefs(PreferenceManager.getDefaultSharedPreferences(this).getAll(), null);
         }
 
-        prefsFragment = new ProfilePreferenceFragment(this, inMemoryPrefs);
+        prefsFragment = newFragment();
 
         // Load preference fragment
         getSupportFragmentManager()
@@ -104,21 +106,33 @@ public class EditProfileActivity extends AppCompatActivity {
         } else if (id == R.id.action_rename) {
             showRenameDialog();
             return true;
+        } else if (id == R.id.action_follow_main) {
+            prefsFragment.showChangedSettings();
+            return true;
         }
 
         return super.onOptionsItemSelected(item);
     }
 
+    private ProfilePreferenceFragment newFragment() {
+        inMemoryPrefs.beginLoad();   // reading them may tidy up old formats
+        try {
+            return new ProfilePreferenceFragment(this, inMemoryPrefs);
+        } finally {
+            inMemoryPrefs.endLoad();
+        }
+    }
+
     void reloadSettings() {
-        prefsFragment = new ProfilePreferenceFragment(this, prefsFragment.getPrefs());
+        prefsFragment = newFragment();
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.preferences_container, prefsFragment
         ).commitAllowingStateLoss();
     }
 
     private void saveProfile() {
-        // Get the profile options from our in-memory prefs
-        Map<String, Object> profileOptions = new HashMap<>(inMemoryPrefs.getAll());
+        // Epsilon build 13: only what was changed here; the rest follows the main settings
+        Map<String, Object> profileOptions = inMemoryPrefs.changes();
 
         String displayName;
 
@@ -188,7 +202,7 @@ public class EditProfileActivity extends AppCompatActivity {
                 .show();
     }
 
-    public SharedPreferences getInMemoryPrefs() {
+    public ProfilePrefs getInMemoryPrefs() {
         return inMemoryPrefs;
     }
 
@@ -229,24 +243,6 @@ public class EditProfileActivity extends AppCompatActivity {
             }
         }
 
-        private static Map<String, Object> diff(Map<String, ?> target, Map<String, ?> newPrefs) {
-            Map<String, Object> patch = new HashMap<>();
-            for (Map.Entry<String, ?> entry : target.entrySet()) {
-                String k = entry.getKey();
-                Object v = entry.getValue();
-                if (newPrefs.containsKey(k)) {
-                    Object def = newPrefs.get(k);
-                    if (v == null || !v.equals(def)) {
-                        patch.put(k, v);
-                    }
-                } else {
-                    // unknown key, include
-                    patch.put(k, v);
-                }
-            }
-            return patch;
-        }
-
         @Override
         protected SharedPreferences getPrefs() {
             return ((InMemoryPreferenceDataStore)getPreferenceManager().getPreferenceDataStore()).getPrefs();
@@ -265,13 +261,16 @@ public class EditProfileActivity extends AppCompatActivity {
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             EditProfileActivity act = (EditProfileActivity) requireActivity();
-            SharedPreferences memPrefs = act.getInMemoryPrefs();
+            ProfilePrefs memPrefs = act.getInMemoryPrefs();
             // Route preference storage to in-memory prefs
             getPreferenceManager().setPreferenceDataStore(new InMemoryPreferenceDataStore(memPrefs));
 
-            super.onCreatePreferences(savedInstanceState, rootKey);
-
-            Preference prefScreen = getPreferenceScreen();
+            memPrefs.beginLoad();   // the screen fills in defaults: not changes of the profile
+            try {
+                super.onCreatePreferences(savedInstanceState, rootKey);
+            } finally {
+                memPrefs.endLoad();
+            }
 
             // FIXME:
             // We can't separate keyboard files and special button files in profiles
@@ -298,179 +297,139 @@ public class EditProfileActivity extends AppCompatActivity {
                 _pref.setVisible(false);
             }
 
-            // Highlight changed preferences
-            java.util.Map<String, ?> patch = diff(
-                    PreferenceManager.getDefaultSharedPreferences(act).getAll(),
-                    memPrefs.getAll()
-            );
-            highlightPreferences(prefScreen, patch.keySet());
+            // Epsilon build 13: a line on top that says what follows main, and a mark on what doesn't
+            header = new Preference(requireContext());
+            header.setKey("epsilon_profile_follows_main");
+            header.setPersistent(false);
+            header.setIconSpaceReserved(false);
+            header.setOrder(-1);
+            header.setTitle(R.string.profile_follows_main);
+            header.setOnPreferenceClickListener(p -> {
+                showChangedSettings();
+                return true;
+            });
+            getPreferenceScreen().addPreference(header);
+            memPrefs.setOnChange(() -> marks.post(this::showMarks));
+            showMarks();
+        }
+
+        private final android.os.Handler marks = new android.os.Handler(android.os.Looper.getMainLooper());
+        private final Map<Preference, CharSequence> titles = new HashMap<>();
+        private Preference header;
+
+        /** Every setting on this screen, in its order. */
+        private void collect(PreferenceGroup group, List<Preference> out) {
+            for (int i = 0; i < group.getPreferenceCount(); i++) {
+                Preference p = group.getPreference(i);
+                if (p instanceof PreferenceGroup) {
+                    collect((PreferenceGroup) p, out);
+                } else if (p.getKey() != null && p != header) {
+                    out.add(p);
+                }
+            }
+        }
+
+        private void showMarks() {
+            if (!isAdded() || getPreferenceScreen() == null) {
+                return;
+            }
+            java.util.Set<String> changed = ((EditProfileActivity) requireActivity()).getInMemoryPrefs().changedKeys();
+            List<Preference> all = new ArrayList<>();
+            collect(getPreferenceScreen(), all);
+            int shown = 0;
+            for (Preference p : all) {
+                if (!titles.containsKey(p)) {
+                    titles.put(p, p.getTitle());
+                }
+                CharSequence title = titles.get(p);
+                if (title == null) {
+                    continue;
+                }
+                if (changed.contains(p.getKey())) {
+                    shown++;
+                    p.setTitle("\u25CF " + title);
+                } else {
+                    p.setTitle(title);
+                }
+            }
+            header.setSummary(shown == 0 ? getString(R.string.profile_follows_main_all)
+                    : getResources().getQuantityString(R.plurals.profile_follows_main_some, shown, shown));
+        }
+
+        private static String valueText(Preference p, Object value) {
+            if (value == null) {
+                return p.getContext().getString(R.string.profile_value_default);
+            }
+            if (value instanceof Boolean) {
+                return p.getContext().getString((Boolean) value ? R.string.profile_value_on : R.string.profile_value_off);
+            }
+            if (p instanceof androidx.preference.ListPreference) {
+                androidx.preference.ListPreference list = (androidx.preference.ListPreference) p;
+                int i = list.findIndexOfValue(String.valueOf(value));
+                if (i >= 0) {
+                    return String.valueOf(list.getEntries()[i]).split("\n")[0];
+                }
+            }
+            if (p instanceof com.limelight.preferences.SeekBarPreference && value instanceof Number) {
+                return ((com.limelight.preferences.SeekBarPreference) p).format(((Number) value).intValue());
+            }
+            if (value instanceof Double && (Double) value == Math.rint((Double) value)) {
+                return String.valueOf(((Double) value).longValue());
+            }
+            return String.valueOf(value);
+        }
+
+        /** What this profile changes, "here / main"; the ticked ones go back to following main. */
+        void showChangedSettings() {
+            ProfilePrefs prefs = ((EditProfileActivity) requireActivity()).getInMemoryPrefs();
+            java.util.Set<String> changed = prefs.changedKeys();
+            List<Preference> all = new ArrayList<>();
+            collect(getPreferenceScreen(), all);
+            List<String> keys = new ArrayList<>();
+            List<String> lines = new ArrayList<>();
+            for (Preference p : all) {
+                if (changed.contains(p.getKey()) && titles.get(p) != null) {
+                    keys.add(p.getKey());
+                    lines.add(titles.get(p) + "\n" + getString(R.string.profile_value_here_main,
+                            valueText(p, prefs.getAll().get(p.getKey())), valueText(p, prefs.mainValue(p.getKey()))));
+                }
+            }
+            if (keys.isEmpty()) {
+                new AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.profile_follows_main)
+                        .setMessage(R.string.profile_follows_main_all)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+                return;
+            }
+            boolean[] ticked = new boolean[keys.size()];
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.profile_changed_title)
+                    .setMultiChoiceItems(lines.toArray(new String[0]), ticked, (d, i, on) -> ticked[i] = on)
+                    .setPositiveButton(R.string.profile_reset_ticked, (d, w) -> {
+                        List<String> back = new ArrayList<>();
+                        for (int i = 0; i < ticked.length; i++) {
+                            if (ticked[i]) {
+                                back.add(keys.get(i));
+                            }
+                        }
+                        followMain(prefs, back);
+                    })
+                    .setNeutralButton(R.string.profile_reset_all, (d, w) -> followMain(prefs, prefs.changedKeys()))
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+
+        private void followMain(ProfilePrefs prefs, java.util.Collection<String> keys) {
+            if (!keys.isEmpty()) {
+                prefs.followMain(keys);
+                reloadSettings();   // show main's values
+            }
         }
 
         @Override
         protected void reloadSettings() {
             ((EditProfileActivity)requireActivity()).reloadSettings();
-        }
-
-        private void highlightPreferences(Preference pref, java.util.Set<String> changedKeys) {
-            if (pref == null) return;
-
-            if (pref instanceof PreferenceGroup) {
-                androidx.preference.PreferenceGroup group = (androidx.preference.PreferenceGroup) pref;
-                for (int i = 0; i < group.getPreferenceCount(); i++) {
-                    highlightPreferences(group.getPreference(i), changedKeys);
-                }
-            } else {
-                String key = pref.getKey();
-                if (key != null && changedKeys.contains(key)) {
-                    pref.setTitle("*" + pref.getTitle());
-                }
-            }
-        }
-    }
-
-    /**
-     * Simple in-memory SharedPreferences implementation for profile editing
-     */
-    private static class InMemorySharedPreferences implements SharedPreferences {
-        private final Map<String, Object> values;
-
-        public InMemorySharedPreferences(Map<String, ?> initialValues) {
-            this.values = new HashMap<>(initialValues != null ? initialValues : new HashMap<>());
-        }
-
-        @Override
-        public Map<String, ?> getAll() {
-            return new HashMap<>(values);
-        }
-
-        @Override
-        public String getString(String key, String defValue) {
-            Object value = values.get(key);
-            return value instanceof String ? (String) value : defValue;
-        }
-
-        @Override
-        public int getInt(String key, int defValue) {
-            Object value = values.get(key);
-            if (value instanceof Number) {
-                return ((Number) value).intValue();
-            }
-            return defValue;
-        }
-
-        @Override
-        public long getLong(String key, long defValue) {
-            Object value = values.get(key);
-            if (value instanceof Number) {
-                return ((Number) value).longValue();
-            }
-            return defValue;
-        }
-
-        @Override
-        public float getFloat(String key, float defValue) {
-            Object value = values.get(key);
-            return value instanceof Float ? (Float) value : defValue;
-        }
-
-        @Override
-        public boolean getBoolean(String key, boolean defValue) {
-            Object value = values.get(key);
-            return value instanceof Boolean ? (Boolean) value : defValue;
-        }
-
-        @Override
-        public java.util.Set<String> getStringSet(String key, java.util.Set<String> defValues) {
-            Object value = values.get(key);
-            return value instanceof java.util.Set ? (java.util.Set<String>) value : defValues;
-        }
-
-        @Override
-        public boolean contains(String key) {
-            return values.containsKey(key);
-        }
-
-        @Override
-        public Editor edit() {
-            return new InMemoryEditor();
-        }
-
-        @Override
-        public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener) {
-        }
-
-        @Override
-        public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener) {
-        }
-
-        private class InMemoryEditor implements Editor {
-            private final Map<String, Object> changes = new HashMap<>();
-
-            @Override
-            public Editor putString(String key, String value) {
-                changes.put(key, value);
-                return this;
-            }
-
-            @Override
-            public Editor putInt(String key, int value) {
-                changes.put(key, value);
-                return this;
-            }
-
-            @Override
-            public Editor putLong(String key, long value) {
-                changes.put(key, value);
-                return this;
-            }
-
-            @Override
-            public Editor putFloat(String key, float value) {
-                changes.put(key, value);
-                return this;
-            }
-
-            @Override
-            public Editor putBoolean(String key, boolean value) {
-                changes.put(key, value);
-                return this;
-            }
-
-            @Override
-            public Editor putStringSet(String key, java.util.Set<String> values) {
-                changes.put(key, values);
-                return this;
-            }
-
-            @Override
-            public Editor remove(String key) {
-                changes.put(key, null);
-                return this;
-            }
-
-            @Override
-            public Editor clear() {
-                values.clear();
-                return this;
-            }
-
-            @Override
-            public boolean commit() {
-                apply();
-                return true;
-            }
-
-            @Override
-            public void apply() {
-                for (Map.Entry<String, Object> entry : changes.entrySet()) {
-                    if (entry.getValue() == null) {
-                        values.remove(entry.getKey());
-                    } else {
-                        values.put(entry.getKey(), entry.getValue());
-                    }
-                }
-                changes.clear();
-            }
         }
     }
 }

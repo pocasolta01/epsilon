@@ -161,6 +161,18 @@ public class StreamSettings extends AppCompatActivity {
         }
     }
 
+    /** pocasolta (build 13): "Balanced" and, when there are figures for the network, "~17–20 Mbps, up to 60 ms delay". */
+    public static CharSequence favourLabel(android.content.Context c, com.limelight.utils.PocasoltaFavour f, String estimate) {
+        String name = c.getString(f == com.limelight.utils.PocasoltaFavour.LATENCY ? R.string.pocasolta_favour_latency
+                : f == com.limelight.utils.PocasoltaFavour.BALANCED ? R.string.pocasolta_favour_balanced
+                : R.string.pocasolta_favour_quality);
+        if (estimate == null) {
+            return name;
+        }
+        String[] parts = estimate.split(" / ");   // PocasoltaFavour.estimate()
+        return name + "\n" + c.getString(R.string.pocasolta_favour_estimate, parts[0], parts[1]);
+    }
+
     public static class SettingsFragment extends PreferenceFragmentCompat {
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
@@ -848,6 +860,19 @@ public class StreamSettings extends AppCompatActivity {
                         return false;
                     }
                 });
+            }
+
+            // pocasolta (build 13): what Auto bitrate favours, with rough numbers from the last stream
+            ListPreference favour = findPreference(PreferenceConfiguration.AUTO_FAVOUR_PREF_STRING);
+            if (favour != null) {
+                com.limelight.utils.PocasoltaFavour[] all = com.limelight.utils.PocasoltaFavour.values();
+                CharSequence[] names = new CharSequence[all.length], keys = new CharSequence[all.length];
+                for (int i = 0; i < all.length; i++) {
+                    names[i] = favourLabel(activity, all[i], com.limelight.utils.PocasoltaBitrate.lastEstimate(activity, all[i]));
+                    keys[i] = all[i].key;
+                }
+                favour.setEntries(names);
+                favour.setEntryValues(keys);
             }
 
             // pocasolta: updates from Epsilon's GitHub releases, only when tapped

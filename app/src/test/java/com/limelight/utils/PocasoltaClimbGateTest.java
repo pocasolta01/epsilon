@@ -40,9 +40,9 @@ public class PocasoltaClimbGateTest {
                 sinceChange++;
                 g.noteClean(target);
                 boolean far = target < CEILING * PocasoltaBitrate.FAR_BELOW;
-                int need = far ? PocasoltaBitrate.CLEAN_SECONDS_TO_RAISE_FAR : PocasoltaBitrate.CLEAN_SECONDS_TO_RAISE;
+                int need = far ? PocasoltaBitrate.CLEAN_SECONDS_TO_RAISE_FAR : PocasoltaFavour.LATENCY.cleanSeconds;
                 if (clean >= need && sinceChange >= need && target < CEILING && g.filled(target)) {
-                    double step = far ? PocasoltaBitrate.UP_STEP_FAR : PocasoltaBitrate.UP_STEP;
+                    double step = far ? PocasoltaBitrate.UP_STEP_FAR : PocasoltaFavour.LATENCY.stepUp;
                     target = Math.min(CEILING, Math.max(target + 500, (int) (target * step)));
                     clean = 0;
                     sinceChange = 0;

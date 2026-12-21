@@ -14,4 +14,9 @@
         android:title="@string/save"
         app:showAsAction="always" />
 
+    <item
+        android:id="@+id/action_follow_main"
+        android:title="@string/profile_reset_menu"
+        app:showAsAction="never" />
+
 </menu>

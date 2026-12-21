@@ -746,10 +746,41 @@
     <!-- pocasolta: live bitrate -->
     <string name="pocasolta_bitrate_title">Bitrate</string>
     <string name="pocasolta_bitrate_auto">Automatic</string>
-    <string name="pocasolta_bitrate_note">Moving the slider turns Automatic off for this stream. Automatic never goes above %1$s (the bitrate in Settings).</string>
+    <string name="pocasolta_bitrate_max">Maximum: %1$s</string>
+    <string name="pocasolta_bitrate_fixed">Fixed: %1$s</string>
+    <string name="pocasolta_bitrate_now">Now: %1$s</string>
+    <string name="pocasolta_bitrate_note">The slider is the bitrate in Settings: Automatic never goes above it. The slider and the choice above are saved.</string>
+    <string name="pocasolta_bitrate_note_metered">The slider is the metered bitrate in Settings: Automatic never goes above it. The slider and the choice above are saved.</string>
     <string name="pocasolta_bitrate_unsupported">This PC can\'t change the bitrate during a stream (it needs an Apollo with live bitrate, such as pocasolta\'s build).</string>
     <string name="title_pocasolta_auto_bitrate">Automatic bitrate</string>
     <string name="summary_pocasolta_auto_bitrate">Lowers the bitrate during a stream when the connection struggles and raises it again up to the bitrate above; remembers a starting bitrate for each network. Off: always the bitrate above. Needs an Apollo with live bitrate on the PC (pocasolta\'s build); with other hosts the bitrate stays fixed.</string>
+    <!-- pocasolta: build 13 -->
+    <string name="title_pocasolta_favour">Auto bitrate: favour</string>
+    <string name="summary_pocasolta_favour">What automatic bitrate protects first when the connection struggles. It only changes the bitrate, not how frames are shown.</string>
+    <string name="pocasolta_favour_latency">Prefer latency</string>
+    <string name="pocasolta_favour_balanced">Balanced</string>
+    <string name="pocasolta_favour_quality">Prefer visual quality</string>
+    <string name="pocasolta_favour_estimate">~%1$s, up to %2$s delay</string>
+    <string name="title_vsync_present">One screen refresh per frame</string>
+    <string name="summary_vsync_present">For \"Balanced\" frame pacing, Android 13 or newer. Each frame gets its own screen refresh as soon as it is ready, so the system doesn\'t drop any. It can add some delay when the stream has as many frames as the screen has refreshes (about 16 ms measured at 90 FPS on a 90 Hz screen). Automatic: only on TVs with a Realtek chip.</string>
+    <string name="vsync_present_auto">Automatic</string>
+    <string name="vsync_present_on">Always</string>
+    <string name="vsync_present_off">Never</string>
+    <string name="perf_overlay_shown">Shown on screen: %1$.1f FPS, %2$.1f ms after arriving</string>
+    <string name="profile_follows_main">Follows the main settings</string>
+    <string name="profile_follows_main_all">Everything here follows the main settings. Change a setting to make it different in this profile only.</string>
+    <plurals name="profile_follows_main_some">
+        <item quantity="one">%d setting is different in this profile (marked \u25CF). Tap to see it or go back to main.</item>
+        <item quantity="other">%d settings are different in this profile (marked \u25CF). Tap to see them or go back to main.</item>
+    </plurals>
+    <string name="profile_changed_title">Different in this profile</string>
+    <string name="profile_value_here_main">Here: %1$s · Main: %2$s</string>
+    <string name="profile_value_default">default</string>
+    <string name="profile_value_on">on</string>
+    <string name="profile_value_off">off</string>
+    <string name="profile_reset_ticked">Reset ticked to main</string>
+    <string name="profile_reset_all">Reset all to main</string>
+    <string name="profile_reset_menu">Reset to main settings</string>
     <string name="title_category_about_epsilon">About</string>
     <string name="title_check_update">Check for updates</string>
     <string name="summary_check_update">Looks for a newer Epsilon on its GitHub page and installs it (Android asks first)</string>

@@ -297,10 +297,41 @@
     <!-- pocasolta: live bitrate -->
     <string name="pocasolta_bitrate_title">Tasa de bits</string>
     <string name="pocasolta_bitrate_auto">Automática</string>
-    <string name="pocasolta_bitrate_note">Mover la barra apaga Automática en esta sesión. Automática nunca pasa de %1$s (la tasa de Ajustes).</string>
+    <string name="pocasolta_bitrate_max">Máximo: %1$s</string>
+    <string name="pocasolta_bitrate_fixed">Fija: %1$s</string>
+    <string name="pocasolta_bitrate_now">Ahora: %1$s</string>
+    <string name="pocasolta_bitrate_note">La barra es la tasa de bits de Ajustes: Automática nunca pasa de ahí. La barra y la opción elegida se guardan.</string>
+    <string name="pocasolta_bitrate_note_metered">La barra es la tasa para redes de uso medido de Ajustes: Automática nunca pasa de ahí. La barra y la opción elegida se guardan.</string>
     <string name="pocasolta_bitrate_unsupported">Este PC no puede cambiar la tasa de bits durante la sesión (necesita un Apollo con tasa de bits en vivo, como la versión de pocasolta).</string>
     <string name="title_pocasolta_auto_bitrate">Tasa de bits automática</string>
     <string name="summary_pocasolta_auto_bitrate">Baja la tasa de bits durante la sesión cuando la conexión va mal y la vuelve a subir hasta la de arriba; recuerda una tasa de inicio para cada red. Apagada: siempre la de arriba. Necesita en el PC un Apollo con tasa de bits en vivo (la versión de pocasolta); con otros servidores la tasa no cambia.</string>
+    <!-- pocasolta: build 13 -->
+    <string name="title_pocasolta_favour">Tasa automática: priorizar</string>
+    <string name="summary_pocasolta_favour">Lo que la tasa de bits automática protege primero cuando la conexión va mal. Solo cambia la tasa de bits, no cómo se muestran los fotogramas.</string>
+    <string name="pocasolta_favour_latency">Menos latencia</string>
+    <string name="pocasolta_favour_balanced">Equilibrado</string>
+    <string name="pocasolta_favour_quality">Más calidad de imagen</string>
+    <string name="pocasolta_favour_estimate">~%1$s, hasta %2$s de retardo</string>
+    <string name="title_vsync_present">Un refresco de pantalla por fotograma</string>
+    <string name="summary_vsync_present">Para el ritmo de fotogramas \"Equilibrado\", Android 13 o superior. Cada fotograma tiene su propio refresco de pantalla en cuanto está listo, así el sistema no descarta ninguno. Puede añadir algo de retardo cuando la transmisión tiene tantos fotogramas como refrescos la pantalla (unos 16 ms medidos a 90 FPS en una pantalla de 90 Hz). Automático: solo en teles con chip Realtek.</string>
+    <string name="vsync_present_auto">Automático</string>
+    <string name="vsync_present_on">Siempre</string>
+    <string name="vsync_present_off">Nunca</string>
+    <string name="perf_overlay_shown">En pantalla: %1$.1f FPS, %2$.1f ms después de llegar</string>
+    <string name="profile_follows_main">Sigue los ajustes principales</string>
+    <string name="profile_follows_main_all">Todo sigue los ajustes principales. Cambia un ajuste para que sea distinto solo en este perfil.</string>
+    <plurals name="profile_follows_main_some">
+        <item quantity="one">%d ajuste es distinto en este perfil (marcado con \u25CF). Toca para verlo o volver al principal.</item>
+        <item quantity="other">%d ajustes son distintos en este perfil (marcados con \u25CF). Toca para verlos o volver a los principales.</item>
+    </plurals>
+    <string name="profile_changed_title">Distinto en este perfil</string>
+    <string name="profile_value_here_main">Aquí: %1$s · Principal: %2$s</string>
+    <string name="profile_value_default">por defecto</string>
+    <string name="profile_value_on">sí</string>
+    <string name="profile_value_off">no</string>
+    <string name="profile_reset_ticked">Restablecer marcados</string>
+    <string name="profile_reset_all">Restablecer todo</string>
+    <string name="profile_reset_menu">Volver a los ajustes principales</string>
     <string name="title_category_about_epsilon">Acerca de</string>
     <string name="title_check_update">Buscar actualizaciones</string>
     <string name="summary_check_update">Busca una Epsilon más nueva en su página de GitHub y la instala (Android pregunta antes)</string>

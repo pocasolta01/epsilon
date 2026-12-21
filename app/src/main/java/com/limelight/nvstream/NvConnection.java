@@ -127,6 +127,47 @@ public class NvConnection {
         }
     }
 
+    /**
+     * pocasolta (build 13), after elestopa's Diana (66bc7031): 1184-byte video packets instead of 1024 when the PC is
+     * reached through a VPN that carries 1280 bytes or more (Tailscale and WireGuard do): about 13 % fewer packets for
+     * the same picture. Any other remote link keeps the careful 1024.
+     */
+    private int getRemotePacketSize() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return REMOTE_PACKET_SIZE;   // no LinkProperties.getMtu() before Android 10
+        }
+        try {
+            ConnectivityManager connMgr = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network network = connMgr.getActiveNetwork();
+            NetworkCapabilities caps = network != null ? connMgr.getNetworkCapabilities(network) : null;
+            LinkProperties link = network != null ? connMgr.getLinkProperties(network) : null;
+            if (caps == null || link == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                return REMOTE_PACKET_SIZE;
+            }
+            // Every address of the PC must go through the VPN (a split tunnel sends the others straight out)
+            for (InetAddress address : InetAddress.getAllByName(context.serverAddress.address)) {
+                boolean routed = false;
+                for (RouteInfo route : link.getRoutes()) {
+                    routed |= route.matches(address);
+                }
+                if (!routed) {
+                    return REMOTE_PACKET_SIZE;
+                }
+            }
+            return remotePacketSize(true, link.getMtu());
+        } catch (IOException | RuntimeException e) {
+            LimeLog.warning("Packet size: " + e);
+            return REMOTE_PACKET_SIZE;
+        }
+    }
+
+    static final int REMOTE_PACKET_SIZE = 1024, VPN_PACKET_SIZE = 1184;
+
+    /** mtu 0 = the VPN doesn't say. */
+    static int remotePacketSize(boolean throughVpn, int mtu) {
+        return throughVpn && mtu >= 1280 ? VPN_PACKET_SIZE : REMOTE_PACKET_SIZE;
+    }
+
     private int detectServerConnectionType() {
         ConnectivityManager connMgr = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -287,7 +328,8 @@ public class NvConnection {
             context.negotiatedRemoteStreaming = detectServerConnectionType();
             context.negotiatedPacketSize =
                     context.negotiatedRemoteStreaming == StreamConfiguration.STREAM_CFG_REMOTE ?
-                            1024 : context.streamConfig.getMaxPacketSize();
+                            getRemotePacketSize() : context.streamConfig.getMaxPacketSize();
+            LimeLog.info("Packet size " + context.negotiatedPacketSize + " (remote=" + context.negotiatedRemoteStreaming + ")");
         }
         else {
             context.negotiatedRemoteStreaming = context.streamConfig.getRemote();

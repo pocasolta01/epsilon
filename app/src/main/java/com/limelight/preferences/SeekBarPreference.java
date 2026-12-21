@@ -69,6 +69,12 @@ public class SeekBarPreference extends Preference
         seekbarMax = maxValue - minValue;
     }
 
+    /** A value as the dialog shows it, e.g. "50.0 Mbps". */
+    public String format(int value) {
+        String t = divisor != 1 ? String.format((Locale)null, "%.1f", value / (float)divisor) : String.valueOf(value);
+        return suffix == null ? t : t.concat(suffix.length() > 1 ? " "+suffix : suffix);
+    }
+
     protected AlertDialog getDialog() {
         if (dialog != null) {
             return dialog;
@@ -112,15 +118,7 @@ public class SeekBarPreference extends Preference
                     return;
                 }
 
-                String t;
-                if (divisor != 1) {
-                    float floatValue = roundedValue / (float)divisor;
-                    t = String.format((Locale)null, "%.1f", floatValue);
-                }
-                else {
-                    t = String.valueOf(value);
-                }
-                valueText.setText(suffix == null ? t : t.concat(suffix.length() > 1 ? " "+suffix : suffix));
+                valueText.setText(format(roundedValue));
             }
 
             @Override

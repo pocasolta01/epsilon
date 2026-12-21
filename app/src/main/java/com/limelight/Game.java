@@ -542,6 +542,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Warn the user if they're on a metered connection
         ConnectivityManager connMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         boolean isMetered = connMgr.isActiveNetworkMetered();
+        pocasoltaMetered = isMetered;
         if (isMetered) {
             displayTransientMessage(getResources().getString(R.string.conn_metered));
         }
@@ -782,6 +783,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // pocasolta: the start bitrate comes from the live-bitrate controller (learned per network when Auto is on)
         pocasoltaBitrate = new com.limelight.utils.PocasoltaBitrate(this, httpConn, host, getIntent().getStringExtra(EXTRA_PC_UUID),
                 isMetered ? prefConfig.meteredBitrate : prefConfig.bitrate, prefConfig.pocasoltaAutoBitrate,
+                com.limelight.utils.PocasoltaFavour.of(prefConfig.autoFavour), Math.round(prefConfig.fps),
                 prefConfig.audioConfiguration.channelCount,
                 text -> runOnUiThread(() -> Toast.makeText(Game.this, text, Toast.LENGTH_LONG).show()));
         decoderRenderer.setPocasoltaBitrate(pocasoltaBitrate);
@@ -4016,7 +4018,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         });
     }
 
-    /** pocasolta: in-stream "Bitrate" dialog: Auto switch and a slider that changes the bitrate live. */
+    private boolean pocasoltaMetered;   // this stream uses the metered bitrate of the settings
+
+    /**
+     * pocasolta: in-stream "Bitrate" dialog. The slider is the bitrate of the settings (Auto's maximum, or the fixed
+     * bitrate with Auto off): it doesn't follow Auto, whose bitrate is the "Now" line. Slider and favour are saved.
+     */
     public void showBitrateDialog(Context dialogContext) {
         if (pocasoltaBitrate == null) {
             return;
@@ -4032,11 +4039,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         final TextView value = new TextView(themed);
         value.setTextSize(22);
         final int minKbps = 1000, stepKbps = 500;
-        final int maxKbps = Math.max(pb.getCeiling(), 150000);
+        final int maxKbps = Math.max(pb.getMax(), 150000);
         final SeekBar bar = new SeekBar(themed);
         bar.setMax((maxKbps - minKbps) / stepKbps);
-        bar.setProgress(Math.max(0, (pb.getTarget() - minKbps) / stepKbps));
-        value.setText(com.limelight.utils.PocasoltaBitrate.formatMbps(pb.getTarget()));
+        bar.setProgress(Math.max(0, (pb.getMax() - minKbps) / stepKbps));
+        final TextView nowText = new TextView(themed);
+        nowText.setAlpha(0.7f);
 
         final android.widget.Switch autoSwitch = new android.widget.Switch(themed);
         autoSwitch.setText(R.string.pocasolta_bitrate_auto);
@@ -4044,15 +4052,48 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         autoSwitch.setEnabled(pb.isSupported());
 
         TextView note = new TextView(themed);
-        note.setText(pb.isSupported() ? getString(R.string.pocasolta_bitrate_note, com.limelight.utils.PocasoltaBitrate.formatMbps(pb.getCeiling()))
+        note.setText(pb.isSupported() ? getString(pocasoltaMetered ? R.string.pocasolta_bitrate_note_metered : R.string.pocasolta_bitrate_note)
                 : getString(R.string.pocasolta_bitrate_unsupported));
         note.setAlpha(0.7f);
         bar.setEnabled(pb.isSupported());
 
+        final Runnable show = () -> {
+            value.setText(getString(autoSwitch.isChecked() ? R.string.pocasolta_bitrate_max : R.string.pocasolta_bitrate_fixed,
+                    com.limelight.utils.PocasoltaBitrate.formatMbps(minKbps + bar.getProgress() * stepKbps)));
+            nowText.setText(getString(R.string.pocasolta_bitrate_now, com.limelight.utils.PocasoltaBitrate.formatMbps(pb.getTarget())));
+        };
+        show.run();
+        final Runnable pick = () -> {
+            int kbps = minKbps + bar.getProgress() * stepKbps;
+            pb.setMax(kbps);
+            ProfilesManager.getInstance().saveSetting(this, pocasoltaMetered ? PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+                    : PreferenceConfiguration.BITRATE_PREF_STRING, kbps);
+        };
+        // "Now" once a second while the dialog is open
+        nowText.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            private final Runnable every = new Runnable() {
+                @Override
+                public void run() {
+                    show.run();
+                    nowText.postDelayed(this, 1000);
+                }
+            };
+
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                nowText.postDelayed(every, 1000);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                nowText.removeCallbacks(every);
+            }
+        });
+
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                value.setText(com.limelight.utils.PocasoltaBitrate.formatMbps(minKbps + progress * stepKbps));
+                show.run();
             }
 
             @Override
@@ -4061,32 +4102,56 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                pb.setManual(minKbps + seekBar.getProgress() * stepKbps);
-                autoSwitch.setChecked(false);
+                pick.run();
             }
         });
         bar.setOnKeyListener((v, keyCode, event) -> {
             // D-pad / gamepad: apply when the key is let go
             if (event.getAction() == KeyEvent.ACTION_UP && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-                pb.setManual(minKbps + bar.getProgress() * stepKbps);
-                autoSwitch.setChecked(false);
+                pick.run();
             }
             return false;
         });
         autoSwitch.setOnCheckedChangeListener((b, on) -> {
             if (b.isPressed()) {
                 pb.setAuto(on);
+                show.run();
             }
         });
 
         box.addView(value);
         box.addView(bar);
+        box.addView(nowText);
         box.addView(autoSwitch);
+        // Build 13: what Auto favours, with rough numbers for this network
+        if (pb.isSupported()) {
+            final android.widget.RadioGroup group = new android.widget.RadioGroup(themed);
+            TextView favourTitle = new TextView(themed);
+            favourTitle.setText(R.string.title_pocasolta_favour);
+            favourTitle.setPadding(0, (int) (8 * dp), 0, 0);
+            for (com.limelight.utils.PocasoltaFavour f : com.limelight.utils.PocasoltaFavour.values()) {
+                android.widget.RadioButton rb = new android.widget.RadioButton(themed);
+                rb.setId(View.generateViewId());
+                rb.setText(com.limelight.preferences.StreamSettings.favourLabel(this, f, pb.estimate(f)).toString().replace("\n", ": "));   // one line: the dialog fits in landscape
+                group.addView(rb);
+                if (f == pb.getFavour()) {
+                    group.check(rb.getId());
+                }
+                rb.setOnClickListener(v -> {
+                    pb.setFavour(f);
+                    ProfilesManager.getInstance().saveSetting(this, PreferenceConfiguration.AUTO_FAVOUR_PREF_STRING, f.key);
+                });
+            }
+            box.addView(favourTitle);
+            box.addView(group);
+        }
         box.addView(note);
 
+        android.widget.ScrollView scroll = new android.widget.ScrollView(themed);   // a phone on its side is short
+        scroll.addView(box);
         new AlertDialog.Builder(themed)
                 .setTitle(R.string.pocasolta_bitrate_title)
-                .setView(box)
+                .setView(scroll)
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }

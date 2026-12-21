@@ -23,7 +23,8 @@ import java.util.Locale;
 /**
  * Epsilon (pocasolta): live bitrate for the running stream through apollo-pocasolta's GET /bitrate.
  *
- * Manual: {@link #setManual} from the in-stream menu (turns Auto off for this stream).
+ * The in-stream menu's slider ({@link #setMax}) is the bitrate of the settings: the most Auto may use, or with Auto off
+ * the fixed bitrate.
  * Auto (setting, on by default): a 1 s loop that takes the best of the existing controllers (see
  * the design notes): Moonlight V+'s loss thresholds, cooldown and latest-wins sending,
  * Diana's start bitrate learned per network (keyed by the real network under a VPN), plus an RTT-rise signal and the
@@ -57,27 +58,25 @@ public class PocasoltaBitrate {
                                                 // ceiling must still reach a weak mobile link)
     static final int UNKNOWN_REMOTE_START = 20000;  // first stream over Tailscale on a Wi-Fi never seen
     static final int UNKNOWN_CELL_START = 10000;    // build 8: first stream on mobile data (S26: the link carried 7-10)
-    static final int LEARNED_VERSION = 8;           // build 8: learned starts saved by older builds are dropped
+    static final int LEARNED_VERSION = 9;           // learned starts saved by builds before 13 are dropped (some stuck at 2 Mbps)
     static final int PROBE_MS = 5000;               // build 9: first stream with a PC: ask once whether /bitrate works
     static final int DRAIN_MS = 4000;               // build 8: after such a cut, the queue drains this long at most
 
     // Controller tuning (see the plan)
-    static final double SEVERE_LOSS = 5.0, MODERATE_LOSS = 2.0, LIGHT_LOSS = 0.5;   // % of frames lost in 1 s
-    static final double F_SEVERE = 0.70, F_MODERATE = 0.85, F_LIGHT = 0.92;
-    static final double UP_STEP = 1.08, UP_STEP_AFTER_DROP = 1.04, UP_STEP_FAR = 1.15;
+    // Build 13: the numbers a user can lean one way or the other are in PocasoltaFavour; these are for every stop
+    static final double SEVERE_LOSS = 5.0;      // % of frames lost in 1 s
+    static final double F_SEVERE = 0.70, F_MODERATE = 0.85, F_LIGHT = 0.92;   // the last two: what FEC asks for
+    static final double UP_STEP_AFTER_DROP = 1.04, UP_STEP_FAR = 1.15;
     static final double FAR_BELOW = 0.6;        // under 60 % of the ceiling with no trouble for 30 s: climb faster
-    static final int RTT_RISE_MS = 20;          // RTT this much (and 50 %) over its floor = a queue is building
-    static final int RTT_SPIKE_MS = 100;        // this much (and 2x) over the floor = a stall is coming: cut hard at once
-                                                // (S26 on mobile data: 45 -> 370 ms one tick before a 1.4 s freeze)
     static final int RTT_WINDOW = 45;           // seconds the RTT floor looks back
-    static final int CLEAN_SECONDS_TO_RAISE = 5, CLEAN_SECONDS_TO_RAISE_FAR = 3;
-    static final int TROUBLE_MEMORY_MS = 60000; // don't go back above 95 % of where trouble started for a minute
+    static final int CLEAN_SECONDS_TO_RAISE_FAR = 3;
 
     private final Context ctx;
     private final NvHTTP http;
     private final Listener listener;
     private final String netKey;
-    private final int ceiling;
+    private volatile int max;          // the slider: the ceiling as picked
+    private volatile int ceiling;      // Auto's: the same, but never under MIN_KBPS
     private final int floor;
     private final int start;
     private final boolean startLearned;
@@ -88,6 +87,8 @@ public class PocasoltaBitrate {
     private long lastReqSeq, lastReplySeq;   // handler thread
 
     private volatile boolean auto;
+    private volatile PocasoltaFavour favour;   // build 13: what Auto favours (setting; the in-stream menu changes it live)
+    private int topAuto, lowRtt = -1;   // build 13: this stream's figures for the setting's rough numbers
     private volatile boolean supported;
     private volatile boolean running;
     private volatile int target;      // what the PC took last
@@ -101,11 +102,8 @@ public class PocasoltaBitrate {
     private volatile boolean poorState;  // poor now (until moonlight-common-c says okay again)
 
     // Controller state (handler thread only)
-    private long startMs, lastChangeMs, lastDownMs = -1, troubleAtMs = -1;
+    private long startMs;
     private volatile long lastSendMs;   // written by the send thread too
-    private int troubleKbps;
-    private int c2, c05, cRtt, clean;
-    private int cZero;   // seconds in a row with no frame and no loss figure (build 4)
     private final PocasoltaFecSignal fec = new PocasoltaFecSignal();   // build 5: FEC recoveries (handler thread only)
     private final int[] rtpStats = new int[8];
     private final int[] rttRing = new int[RTT_WINDOW];
@@ -114,22 +112,23 @@ public class PocasoltaBitrate {
     private int targetPos, targetCount;
     private int pendingManual;
     private final PocasoltaClimbGate climb = new PocasoltaClimbGate();   // build 7: raises only while the link carries the target
+    private final PocasoltaAutoRules rules = new PocasoltaAutoRules(fec, climb);
     private long lastStatsMs;
     private final PocasoltaHostRate units;   // build 8: client bitrate <-> Apollo's encoder bitrate
-    private long hardCutMs = -1;      // build 8: last cut to the received rate, and the RTT then
     private final String hostKey;     // build 9: prefs key for whether this PC has /bitrate (1 yes, -1 no, 0 unknown)
     private final int hostLive;       // what that key said at the start of this stream
-    private int rttAtHardCut;
 
     public PocasoltaBitrate(Context ctx, NvHTTP http, String host, String hostId, int ceilingKbps, boolean autoOn,
-                     int audioChannels, Listener listener) {
+                     PocasoltaFavour favour, int fps, int audioChannels, Listener listener) {
         this.ctx = ctx.getApplicationContext();
         this.http = http;
         this.listener = listener;
+        this.max = ceilingKbps;
         this.ceiling = Math.max(MIN_KBPS, ceilingKbps);
-        this.floor = MIN_KBPS;
+        this.floor = floorFor(fps);
         this.netKey = networkKey(ctx, host);
         this.auto = autoOn;
+        this.favour = favour;
         this.supported = http != null;
 
         SharedPreferences p = prefs();
@@ -141,8 +140,8 @@ public class PocasoltaBitrate {
         int learned = p.getInt(netKey + ".kbps", 0);
         boolean cleanEnd = p.getBoolean(netKey + ".clean", false);
         if (learned > 0 && p.getInt(netKey + ".v", 0) < LEARNED_VERSION) {
-            // Build 8: saved by an older build, whose climbs didn't test the link (S26 mobile: 20000 learned by
-            // build 6 on a still desktop, then a link that carried 7-10 Mbps) and whose units were the encoder's
+            // Saved by an older build: before 8 the climbs didn't test the link; before 13 a passing bad patch could
+            // leave Auto, and what it saved, at the floor
             Log.i(TAG, "dropped learned " + netKey + " = " + learned + " (saved by an older build)");
             p.edit().remove(netKey + ".kbps").remove(netKey + ".clean").apply();
             learned = 0;
@@ -167,7 +166,7 @@ public class PocasoltaBitrate {
         units = PocasoltaHostRate.forChannels(audioChannels);
         link = http != null ? new PocasoltaBitrateLink(http.bitrateDialer(), linkListener, units) : null;
         Log.i(TAG, "net=" + netKey + " ceiling=" + ceiling + " floor=" + floor + " start=" + start
-                + (startLearned ? " (learned " + learned + (cleanEnd ? ", clean" : "") + ")" : "") + " auto=" + autoOn
+                + (startLearned ? " (learned " + learned + (cleanEnd ? ", clean" : "") + ")" : "") + " auto=" + autoOn + " favour=" + favour.key
                 + " encoder=" + units.toHost(start) + " (" + units.describe() + ") host live=" + hostLive);
     }
 
@@ -180,12 +179,49 @@ public class PocasoltaBitrate {
         return target;
     }
 
-    public int getCeiling() {
-        return ceiling;
+    /** What the slider shows: it only moves when the user moves it. */
+    public int getMax() {
+        return max;
+    }
+
+    /**
+     * Build 13: Auto's floor. Every frame is sent as at least one data and two parity packets, so at 120 fps the PC sends
+     * ~3.4 Mbps whatever it is asked for (S26, 2026-12-21): asking for less only costs picture.
+     */
+    static int floorFor(int fps) {
+        return Math.max(MIN_KBPS, fps * 28);
     }
 
     public boolean isAuto() {
         return auto;
+    }
+
+    public PocasoltaFavour getFavour() {
+        return favour;
+    }
+
+    /** Build 13, from the in-stream menu (which also saves it: ProfilesManager.saveSetting). */
+    public void setFavour(PocasoltaFavour f) {
+        favour = f;
+        Log.i(TAG, "favour " + f.key);
+    }
+
+    /** Rough "bitrate / network delay" for a stop on this link; from this stream, or else the last one. Null = unknown. */
+    public String estimate(PocasoltaFavour f) {
+        if (topAuto > 0 && lowRtt > 0 && SystemClock.uptimeMillis() - startMs > 20000) {
+            return f.estimate(topAuto, rules.lastTrouble, lowRtt, climb.proven);
+        }
+        return lastEstimate(prefs(), netKey, f, climb.proven);   // the first seconds: the last stream, unless this one is past it
+    }
+
+    /** The same for the settings screen: the link of the last stream. */
+    public static String lastEstimate(Context c, PocasoltaFavour f) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return lastEstimate(p, p.getString("last.net", ""), f, 0);
+    }
+
+    private static String lastEstimate(SharedPreferences p, String net, PocasoltaFavour f, int carriedNow) {
+        return f.estimate(p.getInt(net + ".top", 0), p.getInt(net + ".trouble", 0), p.getInt(net + ".rtt", 0), carriedNow);
     }
 
     public boolean isSupported() {
@@ -196,7 +232,7 @@ public class PocasoltaBitrate {
     public void start() {
         handler.post(() -> {
             running = true;
-            startMs = lastChangeMs = lastStatsMs = SystemClock.uptimeMillis();
+            startMs = rules.lastChangeMs = lastStatsMs = SystemClock.uptimeMillis();
             lastSendMs = startMs;
             updateWarm();
             handler.postDelayed(tick, TICK_MS);
@@ -239,30 +275,42 @@ public class PocasoltaBitrate {
     public void setAuto(boolean on) {
         handler.post(() -> {
             auto = on;
-            clean = c2 = c05 = cRtt = 0;
-            fec.resetRun();
-            lastChangeMs = SystemClock.uptimeMillis();
+            if (!on) {
+                applyFixed();
+            }
+            rules.reset();
+            rules.lastChangeMs = SystemClock.uptimeMillis();
             updateWarm();
             Log.i(TAG, "auto " + (on ? "on" : "off") + " at " + target);
         });
     }
 
-    /** From the menu slider: this bitrate now, Auto off for this stream. Latest call wins. */
-    public void setManual(int kbps) {
-        auto = false;
+    /** From the menu slider: the most Auto may use, or with Auto off the bitrate from now on. Latest call wins. */
+    public void setMax(int kbps) {
+        max = kbps;
         handler.post(() -> {
-            updateWarm();
-            pendingManual = kbps;
-            handler.removeCallbacks(sendManual);
-            handler.post(sendManual);
+            ceiling = Math.max(MIN_KBPS, kbps);
+            Log.i(TAG, "max " + kbps);
+            if (!auto) {
+                applyFixed();
+            } else if (want > ceiling) {
+                request(ceiling, "max");
+            }
         });
+    }
+
+    /** Handler thread: Auto is off: the bitrate of the slider. */
+    private void applyFixed() {
+        pendingManual = max;
+        handler.removeCallbacks(sendManual);
+        handler.post(sendManual);
     }
 
     private final Runnable sendManual = new Runnable() {
         @Override
         public void run() {
             int k = pendingManual;
-            if (k <= 0 || k == want) {
+            if (auto || k <= 0 || k == want) {
                 return;
             }
             request(k, "manual");
@@ -361,7 +409,11 @@ public class PocasoltaBitrate {
             climb.update(rtpStats[7], now);   // build 7: bytes received (video + FEC)
         }
 
+        if (rttFloor > 0) {
+            lowRtt = lowRtt < 0 ? rttFloor : Math.min(lowRtt, rttFloor);
+        }
         if (auto) {
+            topAuto = Math.max(topAuto, climb.proven);
             targetRing[targetPos] = target;
             targetPos = (targetPos + 1) % targetRing.length;
             targetCount = Math.min(targetCount + 1, targetRing.length);
@@ -369,23 +421,8 @@ public class PocasoltaBitrate {
 
         int total = frames + lost;
         double loss = total > 0 ? lost * 100.0 / total : 0;
-        boolean rttHigh = rtt > 0 && rttFloor > 0 && rtt - rttFloor >= RTT_RISE_MS && rtt - rttFloor >= rttFloor / 2;
-        boolean rttSpike = rtt > 0 && rttFloor > 0 && rtt - rttFloor >= RTT_SPIKE_MS && rtt - rttFloor >= 2 * rttFloor;
-        // Build 8: after a cut to the received rate the queue takes a few seconds to drain; RTT stays high but no
-        // longer rises. Don't cut again for that (it would run down to the floor), only if it keeps rising.
-        boolean draining = hardCutMs >= 0 && now - hardCutMs < DRAIN_MS && rtt > 0 && rtt <= rttAtHardCut;
-        boolean rttCut = rttHigh && !draining;   // a second with high RTT still isn't clean (no raise while draining)
-        if (draining) {
-            rttSpike = false;
-        }
-
         // One line a second: the test log (frame gaps around each change) and the tuning record
-        // No frame at all while the connection is poor = the link is choked (seen on the emulator at 60-80 Mbps:
-        // every frame lost, so no loss figure either)
-        // Build 4: also 2 s in a row with nothing at all, poor flag or not (emulator choke test, 2026-12-19: 15 s of
-        // zero frames, rtt and loss unchanged, and the old rule never cut). Apollo sends frames on a still desktop too.
-        cZero = total == 0 ? cZero + 1 : 0;
-        boolean stalled = frames == 0 && (poorState || cZero >= 2);
+        boolean stalled = rules.stalled(frames, lost, poorState);
         Log.i(TAG, String.format(Locale.US, "t=%d kbps=%d %s frames=%d lost=%d (%.1f%%) idr=%d maxGap=%dms hitches=%d rtt=%d floor=%d fec=%d/%d (%.1f%%) base=%.1f fecFail=%d rx=%d avg=%d%s%s",
                 (now - startMs) / 1000, target, auto ? "auto" : "man", frames, lost, loss, idr, maxGap, hitches, rtt, rttFloor,
                 fec.dRec, fec.dVideo, fec.pct, fec.base, fec.dFail, climb.rxKbps, climb.rxAvg(),
@@ -406,96 +443,10 @@ public class PocasoltaBitrate {
             return;
         }
 
-        c2 = loss > MODERATE_LOSS ? c2 + 1 : 0;
-        c05 = loss > LIGHT_LOSS ? c05 + 1 : 0;
-        cRtt = rttCut ? cRtt + 1 : 0;
-        boolean severe = loss > SEVERE_LOSS || poor || stalled || rttSpike;
-        long sinceChange = now - lastChangeMs;
-
-        double f = 0;
-        String why = null;
-        boolean byFec = false;
-        double fecCut = fec.cut(sinceChange);
-        if (severe && sinceChange >= 1000) {
-            f = F_SEVERE;
-            why = stalled ? "stalled" : poor ? "poor connection" : rttSpike ? "rtt spike " + rtt + " over floor " + rttFloor
-                    : String.format(Locale.US, "loss %.1f%%", loss);
-        } else if (fecLevel == PocasoltaFecSignal.HEAVY && fecCut > 0) {
-            f = fecCut;   // build 5/6: far more packets rebuilt than this link's own baseline
-            why = fec.describe();
-            byFec = true;
-        } else if (c2 >= 2 && sinceChange >= 2000) {
-            f = F_MODERATE;
-            why = String.format(Locale.US, "loss %.1f%% x2", loss);
-        } else if (c05 >= 3 && sinceChange >= 2000) {
-            f = F_LIGHT;
-            why = String.format(Locale.US, "loss %.1f%% x3", loss);
-        } else if (fecCut > 0) {
-            f = fecCut;   // build 5: recoveries (or an unrecoverable block) for 2 s in a row, before frames drop
-            why = fec.describe() + " x" + PocasoltaFecSignal.WARN_SECONDS;
-            byFec = true;
-        } else if (cRtt >= 2 && sinceChange >= 2000) {
-            f = F_MODERATE;   // latency first: a queue building costs more than a softer picture
-            why = "rtt " + rtt + " over floor " + rttFloor;
-        }
-
-        if (f > 0) {
-            clean = 0;
-            if (want > floor) {
-                if (troubleAtMs < 0 || now - troubleAtMs > 5000) {
-                    troubleKbps = want;   // where trouble began (not the later, already lowered steps)
-                }
-                troubleAtMs = now;
-                int next = clamp((int) (want * f));
-                String extra = "";
-                int toRx = stalled || rttSpike ? climb.cutToRx(want, floor) : -1;
-                if (toRx > 0) {
-                    // Build 8: a hard choke: the link carries about rx now; x0.7 of a target far above it isn't enough
-                    // (S26 mobile: target 20000, rx ~8000, the cut to 14000 kept the queue growing)
-                    if (toRx < next) {
-                        next = clamp(toRx);
-                        extra = ", to rx " + climb.rxKbps;
-                    }
-                    hardCutMs = now;
-                    rttAtHardCut = rtt;
-                }
-                if (next < want) {
-                    lastDownMs = now;
-                    climb.onCut(next);
-                    request(next, "down: " + why + extra);
-                }
-            }
-            c2 = c05 = cRtt = 0;
-            fec.resetRun();
-            if (byFec) {
-                fec.onFecCut();   // build 6: if the share doesn't fall with the bitrate, it's the link's own loss
-            }
+        int next = rules.step(now, frames, lost, rtt, rttFloor, poor, poorState, stalled, fecLevel, want, target, Math.min(floor, ceiling), ceiling, favour);
+        if (next > 0) {
+            request(next, rules.why);
             return;
-        }
-
-        // Build 5: a second with FEC work is not clean either (no raise into a link that already loses packets)
-        boolean isClean = lost == 0 && !rttHigh && !poor && !poorState && total > 0 && !fec.blocksRaise();
-        clean = isClean ? clean + 1 : 0;
-        if (isClean && want == target) {
-            climb.noteClean(target);
-        }
-        boolean recentDrop = lastDownMs >= 0 && now - lastDownMs < 30000;
-        boolean far = !recentDrop && want < ceiling * FAR_BELOW;   // e.g. after a manual low pick or a bad patch
-        int needClean = far ? CLEAN_SECONDS_TO_RAISE_FAR : CLEAN_SECONDS_TO_RAISE;
-        // Build 7: and only while the link carries close to the target (a still picture tests nothing)
-        if (clean >= needClean && sinceChange >= needClean * 1000L && want < ceiling && want == target
-                && climb.filled(want)) {
-            int cap = ceiling;
-            if (troubleAtMs >= 0 && now - troubleAtMs < TROUBLE_MEMORY_MS) {
-                cap = Math.min(cap, (int) (troubleKbps * 0.95));
-            }
-            double stepUp = recentDrop ? UP_STEP_AFTER_DROP : far ? UP_STEP_FAR : UP_STEP;
-            int next = Math.min(cap, Math.max(want + 500, (int) (want * stepUp)));
-            if (next > want) {
-                request(next, "up after " + clean + " clean s, rx " + climb.rxAvg());
-                clean = 0;
-                return;
-            }
         }
         resendIfDue(now);
     }
@@ -520,7 +471,7 @@ public class PocasoltaBitrate {
             return;
         }
         want = kbps;
-        lastChangeMs = SystemClock.uptimeMillis();
+        rules.lastChangeMs = SystemClock.uptimeMillis();
         lastReqSeq = link.request(kbps, why);
     }
 
@@ -608,8 +559,13 @@ public class PocasoltaBitrate {
         if (!wasAuto) {
             return;   // a manual pick says nothing about the network
         }
+        // Build 13: the figures behind the setting's rough numbers (this link, last stream)
+        if (topAuto > 0 && lowRtt > 0) {
+            prefs().edit().putString("last.net", netKey).putInt(netKey + ".top", topAuto)
+                    .putInt(netKey + ".trouble", climb.proven > rules.lastTrouble ? 0 : rules.lastTrouble).putInt(netKey + ".rtt", lowRtt).apply();
+        }
         // Clean end (no automatic drop for 2 min): where Auto got to. Otherwise the lowest Auto value of the last minute.
-        boolean cleanEnd = lastDownMs < 0 || now - lastDownMs > 120000;
+        boolean cleanEnd = rules.lastDownMs < 0 || now - rules.lastDownMs > 120000;
         int value = target;
         if (!cleanEnd) {
             for (int i = 0; i < targetCount; i++) {
@@ -618,17 +574,22 @@ public class PocasoltaBitrate {
         }
         // Build 7: never more than a target the link was seen carrying; a stream that never moved teaches nothing
         int tested = climb.learnedValue(value);
+        if (tested > 0) {
+            // Build 13: a bad patch at the end must not make the next stream start at the floor: at least half of what
+            // this one carried, up to half of an unknown mobile link's start
+            tested = Math.max(tested, Math.min(topAuto, UNKNOWN_CELL_START) / 2);
+        }
         if (tested <= 0) {
             Log.i(TAG, "nothing learned: the link never carried the target (still picture), " + netKey + " kept");
             return;
         }
         prefs().edit().putInt(netKey + ".kbps", tested).putBoolean(netKey + ".clean", cleanEnd)
                 .putInt(netKey + ".v", LEARNED_VERSION).apply();
-        Log.i(TAG, "learned " + netKey + " = " + tested + (cleanEnd ? " (clean)" : "") + (tested < value ? " (tested; was " + value + ")" : ""));
+        Log.i(TAG, "learned " + netKey + " = " + tested + (cleanEnd ? " (clean)" : "") + (tested != value ? " (tested; was " + value + ")" : ""));
     }
 
     private int clamp(int kbps) {
-        return Math.max(floor, Math.min(ceiling, kbps));
+        return Math.min(ceiling, Math.max(floor, kbps));
     }
 
     private SharedPreferences prefs() {

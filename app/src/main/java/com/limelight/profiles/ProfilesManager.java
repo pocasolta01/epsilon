@@ -84,6 +84,9 @@ public class ProfilesManager {
                         profiles.put(p.getUuid(), p);
                     }
                     activeProfileId = data.activeProfileId;
+                    if (data.version < DATA_VERSION) {
+                        followMain(this.appContext, file);
+                    }
                 }
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to load profiles from file:" + e);
@@ -97,6 +100,35 @@ public class ProfilesManager {
         }
 
         return true;
+    }
+
+    private static final int DATA_VERSION = 2;
+
+    /**
+     * Epsilon build 13: profiles hold only what differs from the main settings. Once, on the first start after the
+     * update: a value equal to main's now follows main, a different one stays the profile's own, so no profile changes.
+     * The old file is kept next to it (profiles-before-13.json).
+     */
+    private void followMain(Context context, File file) {
+        Map<String, ?> main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getAll();
+        File old = new File(file.getParentFile(), "profiles-before-13.json");
+        try (java.io.InputStream in = new java.io.FileInputStream(file); java.io.OutputStream out = new java.io.FileOutputStream(old)) {
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) {
+                out.write(buf, 0, n);
+            }
+        } catch (IOException e) {
+            LimeLog.warning("ArtemisProfile: old profiles not copied, left as they are: " + e);
+            return;
+        }
+        for (SettingsProfile p : profiles.values()) {
+            if (p.getOptions() != null) {
+                int before = p.getOptions().size();
+                p.setOptions(ProfilePrefs.onlyChanges(main, p.getOptions()));
+                LimeLog.info("ArtemisProfile: " + before + " settings -> " + p.getOptions().size() + " of its own");
+            }
+        }
+        save(context);
     }
 
     public boolean save(Context context) {
@@ -115,6 +147,7 @@ public class ProfilesManager {
                 ProfilesData data = new ProfilesData();
                 data.profiles = new ArrayList<>(profiles.values());
                 data.activeProfileId = activeProfileId;
+                data.version = DATA_VERSION;
                 gson.toJson(data, writer);
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to save profiles to file:" + e);
@@ -188,6 +221,7 @@ public class ProfilesManager {
     private static class ProfilesData {
         List<SettingsProfile> profiles;
         UUID activeProfileId;
+        int version;   // Epsilon build 13; 0 = older: every profile holds a full copy
     }
 
     public interface ProfileChangeListener {
@@ -204,6 +238,28 @@ public class ProfilesManager {
             return base;
         }
         return new OverlaySharedPreferences(base, active.getOptions());
+    }
+
+    /**
+     * Epsilon build 13: a setting changed during a stream (int or String), so the next stream starts with it. With a
+     * profile active it becomes that profile's own, as when it is changed in the profile's settings; else it is main's.
+     */
+    public void saveSetting(Context context, String key, Object value) {
+        SharedPreferences main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        SettingsProfile active = getActive();
+        ProfilePrefs own = active == null ? null : new ProfilePrefs(main.getAll(), active.getOptions());
+        SharedPreferences.Editor e = (own != null ? own : main).edit();
+        if (value instanceof Integer) {
+            e.putInt(key, (Integer) value);
+        } else {
+            e.putString(key, (String) value);
+        }
+        e.apply();
+        if (own != null) {
+            active.setOptions(own.changes());
+            active.setModifiedUtc(System.currentTimeMillis());
+            update(active);
+        }
     }
 
     /**

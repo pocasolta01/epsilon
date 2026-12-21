@@ -179,8 +179,8 @@ public class PocasoltaBitrateLinkTest {
         int[] values = {20000, 14000, 9800, 6860, 4802};
         for (int v : values) {
             waitFor("a warm connection", 2000, () -> !link.busy());
+            int n = written.size();   // before the request: the write can be done at once
             link.request(v, "down");
-            int n = written.size();
             waitFor("write of " + v, 2000, () -> written.size() > n);
         }
         for (int i = 0; i < values.length; i++) {
