@@ -16,6 +16,11 @@
 -keep class org.tensorflow.lite.gpu.** { *; }
 -keep class org.opencv.** { *; }
 
+# Drawables named only in XML (drawable-v24)
+-keep class com.limelight.utils.GlassCard {
+    public <init>();
+}
+
 # Profiles
 -keep class com.limelight.profiles.ProfilesManager$ProfilesData {*;}
 -keep class com.limelight.profiles.SettingsProfile {*;}

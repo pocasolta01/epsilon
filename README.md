@@ -31,9 +31,10 @@ software under the GNU GPL v3, with no warranty.
   when Tailscale or another VPN is on.
 - **Cuts get through a full link.** Connections to the PC are opened in advance, so a cut goes out at once even when
   the video has filled the connection.
-- **Frame timing:** the overlay shows the frames that really reached the screen and their delay. Optional "One screen
-  refresh per frame" for Balanced pacing (Android 13+), so the system drops none; it can add some delay when the
-  stream has as many frames as the screen.
+- **Frame timing:** at most one frame goes out per screen refresh, so frames no longer replace each other before you see
+  them, and the picture never jumps back. On Android 15+ the overlay shows the frames really seen and their delay.
+  Optional: a **smoothing buffer** for connections where the picture arrives in bursts (off by default; it adds delay),
+  and "One screen refresh per frame" (Android 13+).
 - **A frozen decoder restarts by itself**, and **bigger packets through a VPN** such as Tailscale: 1184 bytes instead of
   1024, so fewer packets per frame.
 - **Profiles follow your main settings:** a profile keeps only what you changed in it. Those settings are marked, and
@@ -57,7 +58,7 @@ software under the GNU GPL v3, with no warranty.
 
 Not built yet. Each one is measured on real devices and kept only if it helps.
 
-- **Steadier sending from the PC:** see [Apollo (pocasolta build)](https://github.com/pocasolta01/apollo-pocasolta#future-plans).
+- **Fewer lost frames at high refresh rates** on phones and tablets that slow their processor down during a stream (see limits).
 - **Tweaks for mid-range phones** (from DerFlacco's work): async decoding, thread priorities. Only where tests show a gain.
 
 ## Install
@@ -100,7 +101,7 @@ Epsilon stands on other people's work. For each feature, who made what:
 | Live bitrate slider and overlay | Design and code (client side) | Talks to the `/bitrate` endpoint from [Vibepollo](https://github.com/Nonary/Vibepollo) (Nonary; endpoint by AsafMah, [PR #273](https://github.com/Nonary/Vibepollo/pull/273); [GPL-3.0](https://github.com/Nonary/Vibepollo/blob/master/LICENSE)) |
 | Automatic bitrate controller | Design and code: RTT rise and spike cuts, frozen-picture detection, FEC signal against each stream's own baseline, climbing only while the link carries the bitrate, cuts to the measured rate, connections opened in advance, tuning from real tests | Starting rules (loss thresholds, 1 s loop, cooldown, newest value wins) adapted from [Moonlight V+](https://github.com/qiin2333/moonlight-vplus) (qiin2333, [GPL-3.0](https://github.com/qiin2333/moonlight-vplus/blob/master/LICENSE.txt)); rewritten, no code copied |
 | Starting bitrate per network | Network key that sees through a VPN (route + real Wi-Fi, Ethernet or mobile network) | Idea and gateway + DNS fingerprint from [Diana](https://github.com/elestopa/moonlight-android) (elestopa, [GPL-3.0](https://github.com/elestopa/moonlight-android/blob/moonlight-noir/LICENSE.txt)); rewritten |
-| One refresh per frame, decoder restart, VPN packet size | Rewritten for Epsilon, with the real frame and delay counters | Idea and setting name from [Diana](https://github.com/elestopa/moonlight-android) (elestopa, [GPL-3.0](https://github.com/elestopa/moonlight-android/blob/moonlight-noir/LICENSE.txt)), commits c92eed29, 90190908 and 66bc7031 |
+| One refresh per frame, decoder restart, VPN packet size | Rewritten for Epsilon, with a frame counter of its own | Idea and setting name from [Diana](https://github.com/elestopa/moonlight-android) (elestopa, [GPL-3.0](https://github.com/elestopa/moonlight-android/blob/moonlight-noir/LICENSE.txt)), commits c92eed29, 90190908 and 66bc7031 |
 | Bitrate in the PC's units | Mirrors the PC's own start-up arithmetic on the phone | Formula from [Sunshine](https://github.com/LizardByte/Sunshine)'s `rtsp.cpp` (LizardByte, [GPL-3.0](https://github.com/LizardByte/Sunshine/blob/master/LICENSE)) |
 | FEC repair counters | Counting rebuilt and lost video packets | Added to [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (Moonlight Game Streaming Project, [GPL-3.0](https://github.com/moonlight-stream/moonlight-common-c/blob/master/LICENSE.txt)), whose stats API it fills |
 | Newer moonlight-common-c | Rebase and JNI glue | Upstream moonlight-common-c (Cameron Gutman and contributors); Artemis's Apollo extensions by ClassicOldSong, re-applied |
@@ -115,7 +116,7 @@ real devices by pocasolta.
 
 ## Tested on
 
-Tests by pocasolta, December 2026, Epsilon builds 3 to 13 with Apollo (pocasolta build) 2 to 4.
+Tests by pocasolta, December 2026, Epsilon builds 3 to 15 with Apollo (pocasolta build) 2 to 5.
 
 **Equipment**
 
@@ -123,6 +124,7 @@ Tests by pocasolta, December 2026, Epsilon builds 3 to 13 with Apollo (pocasolta
 |---|---|---|---|
 | Gaming PC, Windows 11, NVIDIA RTX 5080 | Host: Apollo (pocasolta build), NVENC HEVC | Virtual display shaped like each device | 2.5 GbE wired |
 | Samsung Galaxy S26 Ultra | Main phone | 3120×1440 @ 120 fps, HEVC, up to 80 Mbps | Wi-Fi 7, mobile data |
+| Samsung Galaxy Tab S10 Ultra | Tablet | Its full screen size @ 120 fps, HEVC, 60 Mbps | Wi-Fi |
 | Samsung Galaxy A16 | Budget test phone | 2340×1080 @ 90 fps | Wi-Fi 5, 1×1 (5 GHz) |
 | Android emulator (1280×720) | Throttled-link and multi-device tests | 1280×720 @ 60 fps, HEVC | Emulated LAN and mobile |
 | UniFi Dream Router 7 + Express 7 (wired backhaul) | Home network | Wi-Fi 7 on 5 GHz and 6 GHz | 2.5 GbE between PC and access point |
@@ -138,7 +140,7 @@ Tests by pocasolta, December 2026, Epsilon builds 3 to 13 with Apollo (pocasolta
 | Still desktop | S26 Ultra, A16 | Auto **holds** (no free climb on a still picture) |
 | Mobile data through Tailscale, game-like motion 90 s | S26 Ultra | **0 frames lost.** RTT spike to 394 ms → cut to the measured rate (10 → 4.7 → 3.3 Mbps), sent in 0 ms; RTT back to ~60 ms in ~2 s, then climbed again to ~9 Mbps |
 | Mobile data through Tailscale, moving picture 130 s (build 13) | S26 Ultra | RTT spike to 383 ms → one cut (10 → 5.8 Mbps), climbing again after ~7 s; 4.9 to 8.5 Mbps for the rest. 31 of 15 481 frames lost, all in one second |
-| Wi-Fi through Tailscale, moving picture 90 s (build 13) | S26 Ultra | 20 → **71 Mbps** in ~45 s, one cut on real loss, RTT ~34 ms, 120 frames a second shown |
+| Wi-Fi through Tailscale, moving picture 90 s (build 13) | S26 Ultra | 20 → **71 Mbps** in ~45 s, one cut on real loss, RTT ~34 ms, 120 frames a second received |
 | Mobile data, steady radio loss | S26 Ultra | FEC rebuilt 6–8.5 % of packets at every bitrate; the per-stream baseline ignored it: **no false cuts**, climbed to the 20 Mbps mobile limit in 36 s |
 | Real mobile stall (early build) | S26 Ultra | RTT up to 1464 ms, one second at 86 % loss, 1.4 s freeze; picture back by itself in ~12 s. This test led to the stall and RTT-spike cuts |
 | Guest Wi-Fi through Tailscale, motion 95 s | A16, 1080p | **0 frames lost, 0 FEC**, ~60 fps; small RTT rises (27 → 47–55 ms) gave a 6–8 Mbps sawtooth under the 10 Mbps limit |
@@ -150,14 +152,22 @@ Tests by pocasolta, December 2026, Epsilon builds 3 to 13 with Apollo (pocasolta
 | Controller rumble | S26 Ultra + Xbox Wireless Controller | **Felt** (strong, weak and both motors) |
 | Two devices, one extended desktop | A16 + emulator | One 3620×1080 Windows desktop; a window shows half on each device; either can leave first |
 | Public release from this page | A16 | APK and Windows zip SHA-256 matched; installed beside another copy; native stream with no bars, 0 lost, RTT 2–11 ms; "Check for updates": up to date |
+| Every stream setting, moving picture, 120 fps (builds 14 and 15) | S26 Ultra (103 streams), Tab S10 Ultra (105 streams) | S26: 107–116 frames a second seen on default settings, 19–28 ms from arriving to being seen. Tab S10 Ultra: 91–107 with build 14, 104–109 with build 15's Automatic "One screen refresh per frame" |
+| 50 starts in a row from a game's shortcut (build 15) | A16 | 50 of 50 connected |
+| Forced decoder failure (build 15) | Tab S10 Ultra | 15 frames lost, then the stream carried on |
 | Unit tests for the new code | PC | 92 of 92 pass (update check 4, connections 12, climb gate 13, FEC signal 18, bitrate rules 6, favour 6, PC units 4, first-run setup 6, frame timing 12, decoder restart 3, packet size 2, profiles 6) |
 
-**Not tested yet:** the balanced and visual-quality choices on real mobile data, a real decoder freeze, tablets, two real phones or tablets on one extended desktop (tested with a phone and the emulator),
+**Not tested yet:** the balanced and visual-quality choices on real mobile data, a real decoder freeze, two real phones or tablets on one extended desktop (tested with a phone and the emulator),
 installing an update from inside the app, a real game (tests used a moving test page), HDR or AV1 with automatic
 bitrate, keyboard capture.
 
 **Known limits**
 
+- Some devices lower their processor speed during a stream and then lose frames at high refresh rates, whatever the
+  settings. Seen on the Galaxy A16 at 90 fps and the Galaxy Tab S10 Ultra at 120 fps. No fix yet.
+- At 60 or 90 fps on a 120 Hz screen the picture arrives sooner but moves less evenly. "Allow refresh rate reduction" in
+  Settings gives the steadier, slower way.
+- "Video frame pacing" only has an effect with Warp: every other choice plays as Balanced, as in Artemis 20.2.6.
 - After a cut, automatic bitrate can stay lower than the link needs for a while: when the connection's own delay rises
   for good, "prefer latency" waited ~20 s before climbing. On Wi-Fi it may cut on small RTT rises with no loss.
 - "Prefer visual quality" accepts clearly more delay on a slow connection (around 5 Mbps).

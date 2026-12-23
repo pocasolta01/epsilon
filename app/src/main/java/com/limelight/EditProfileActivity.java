@@ -11,7 +11,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
+import com.limelight.utils.GlassActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
@@ -30,16 +30,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public class EditProfileActivity extends AppCompatActivity {
+public class EditProfileActivity extends GlassActivity {
     private String profileUuid;
     private SettingsProfile currentProfile;
     private ProfilePrefs inMemoryPrefs;   // Epsilon build 13: the profile's own values over the main settings
     private ProfilePreferenceFragment prefsFragment;
     private String pendingProfileName; // Holds new name for unsaved profiles
+    private static final String STATE_CHANGES = "epsilon_changes", STATE_NAME = "epsilon_name";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // Without the saved state: Android can't rebuild the list's fragment itself (it takes arguments) and crashed.
+        // What was changed so far comes back from STATE_CHANGES.
+        super.onCreate(null);
         setContentView(R.layout.activity_edit_profile);
 
         UiHelper.setLocale(this);
@@ -64,7 +67,8 @@ public class EditProfileActivity extends AppCompatActivity {
 
             if (currentProfile != null) {
                 setTitle(getString(R.string.profile_manager_edit_profile) + currentProfile.getName());
-                inMemoryPrefs = new ProfilePrefs(PreferenceManager.getDefaultSharedPreferences(this).getAll(), currentProfile.getOptions());
+                inMemoryPrefs = new ProfilePrefs(PreferenceManager.getDefaultSharedPreferences(this).getAll(),
+                        savedInstanceState != null ? savedChanges(savedInstanceState) : currentProfile.getOptions());
             } else {
                 Toast.makeText(this, R.string.profile_manager_profile_not_found, Toast.LENGTH_SHORT).show();
                 finish();
@@ -72,8 +76,11 @@ public class EditProfileActivity extends AppCompatActivity {
             }
         } else {
             // Creating new profile
-            setTitle(getString(R.string.profile_manager_new_profile));
-            inMemoryPrefs = new ProfilePrefs(PreferenceManager.getDefaultSharedPreferences(this).getAll(), null);
+            pendingProfileName = savedInstanceState != null ? savedInstanceState.getString(STATE_NAME) : null;
+            setTitle(pendingProfileName != null ? getString(R.string.profile_manager_new_profile_with, pendingProfileName)
+                    : getString(R.string.profile_manager_new_profile));
+            inMemoryPrefs = new ProfilePrefs(PreferenceManager.getDefaultSharedPreferences(this).getAll(),
+                    savedInstanceState != null ? savedChanges(savedInstanceState) : null);
         }
 
         prefsFragment = newFragment();
@@ -85,6 +92,20 @@ public class EditProfileActivity extends AppCompatActivity {
             .commit();
 
         UiHelper.notifyNewRootView(this);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (inMemoryPrefs != null) {   // null: the profile was not found, closing
+            outState.putSerializable(STATE_CHANGES, new HashMap<>(inMemoryPrefs.changes()));
+            outState.putString(STATE_NAME, pendingProfileName);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> savedChanges(Bundle state) {
+        return (Map<String, Object>) state.getSerializable(STATE_CHANGES);
     }
 
     @Override
@@ -177,11 +198,15 @@ public class EditProfileActivity extends AppCompatActivity {
         String initial = currentProfile != null ? currentProfile.getName() : (pendingProfileName != null ? pendingProfileName : "");
         input.setText(initial);
         input.setSelection(initial.length());
+        android.widget.FrameLayout field = new android.widget.FrameLayout(this);
+        int side = Math.round(20 * getResources().getDisplayMetrics().density);
+        field.setPadding(side, side / 2, side, 0);
+        field.addView(input);
 
         new AlertDialog.Builder(this)
                 .setTitle(R.string.profile_manager_edit_profile_name)
-                .setView(input)
-                .setPositiveButton("OK", (dialog, which) -> {
+                .setView(field)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     String newName = input.getText().toString().trim();
                     if (newName.isEmpty()) {
                         Toast.makeText(this, R.string.profile_manager_name_cannot_be_blank, Toast.LENGTH_SHORT).show();

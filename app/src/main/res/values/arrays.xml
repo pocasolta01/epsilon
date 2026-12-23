@@ -129,6 +129,28 @@
         <item>balanced</item>
         <item>quality</item>
     </string-array>
+    <string-array name="stream_menu_look_names">
+        <item>@string/stream_menu_look_dark</item>
+        <item>@string/stream_menu_look_clock</item>
+        <item>@string/stream_menu_look_light</item>
+    </string-array>
+    <string-array name="stream_menu_look_values" translatable="false">
+        <item>dark</item>
+        <item>clock</item>
+        <item>light</item>
+    </string-array>
+    <string-array name="smoothing_buffer_names">
+        <item>@string/smoothing_off</item>
+        <item>@string/smoothing_15</item>
+        <item>@string/smoothing_30</item>
+        <item>@string/smoothing_50</item>
+    </string-array>
+    <string-array name="smoothing_buffer_values" translatable="false">
+        <item>0</item>
+        <item>15</item>
+        <item>30</item>
+        <item>50</item>
+    </string-array>
     <string-array name="vsync_present_names">
         <item>@string/vsync_present_auto</item>
         <item>@string/vsync_present_on</item>
@@ -171,10 +193,10 @@
 
     <string-array name="keyboard_axi_names">
         <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
+        <item>@string/keyboard_layout_set_2</item>
+        <item>@string/keyboard_layout_set_3</item>
+        <item>@string/keyboard_layout_set_4</item>
+        <item>@string/keyboard_layout_set_5</item>
     </string-array>
     <string-array name="keyboard_axi_values" translatable="false">
         <item>OSC_Keyboard</item>

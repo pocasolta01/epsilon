@@ -33,6 +33,16 @@ import java.util.Locale;
 
 public class UiHelper {
 
+    /** pocasolta: a window's own contents in a scroll area: with large text, or on its side, they can be taller than the screen. */
+    public static android.widget.ScrollView scrolling(Context context, View contents) {
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            scroll.setDefaultFocusHighlightEnabled(false);   // Android tints the whole area grey after a hardware key
+        }
+        scroll.addView(contents);
+        return scroll;
+    }
+
     private static final int TV_VERTICAL_PADDING_DP = 15;
     private static final int TV_HORIZONTAL_PADDING_DP = 15;
 
@@ -175,7 +185,8 @@ public class UiHelper {
                 }
             });
 
-            activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | Glass.barFlags(activity));
         }
     }
 

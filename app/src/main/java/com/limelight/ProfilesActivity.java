@@ -4,7 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
-import androidx.appcompat.app.AppCompatActivity;
+import com.limelight.utils.GlassActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -15,7 +15,12 @@ import com.limelight.profiles.ProfilesAdapter;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.utils.UiHelper;
 
-public class ProfilesActivity extends AppCompatActivity implements ProfilesManager.ProfileChangeListener {
+public class ProfilesActivity extends GlassActivity implements ProfilesManager.ProfileChangeListener {
+    @Override
+    protected boolean followsClock() {
+        return true;
+    }
+
     private ProfilesAdapter adapter;
     private RecyclerView recyclerView;
     private View emptyState;
@@ -23,6 +28,7 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiHelper.setLocale(this);
         setContentView(R.layout.activity_profiles);
 
         // Setup RecyclerView

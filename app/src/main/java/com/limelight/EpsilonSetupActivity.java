@@ -15,7 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.appcompat.app.AppCompatActivity;
+import com.limelight.utils.GlassActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
@@ -33,7 +33,7 @@ import java.util.List;
  * Artemis, page 2 sets resolution, frame rate and automatic bitrate. The defaults are already saved before it opens
  * (EpsilonSetup.initIfFresh), so Skip, Back or leaving the app keeps them.
  */
-public class EpsilonSetupActivity extends AppCompatActivity {
+public class EpsilonSetupActivity extends GlassActivity {
     private static final int MAX_CONTENT_DP = 560;
     private static final int MIN_MBPS = 5, MAX_MBPS = 150;
 
@@ -55,6 +55,11 @@ public class EpsilonSetupActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         UiHelper.setLocale(this);
         setContentView(R.layout.activity_epsilon_setup);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            // Same as the other screens: otherwise a black strip beside the camera when the phone lies on its side
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
 
         panel = EpsilonSetup.readPanel(this);
         android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
@@ -62,6 +67,14 @@ public class EpsilonSetupActivity extends AppCompatActivity {
         fps = parseInt(prefs.getString(EpsilonSetup.KEY_FPS, null), EpsilonSetup.defaultFps(panel.rates));
         auto = prefs.getBoolean(EpsilonSetup.KEY_AUTO_BITRATE, true);
         int kbps = prefs.getInt(EpsilonSetup.KEY_BITRATE, EpsilonSetup.ceilingKbps(resolution));
+        if (savedInstanceState != null) {
+            page = savedInstanceState.getInt("page", 1);
+            resolution = savedInstanceState.getString("resolution", resolution);
+            fps = savedInstanceState.getInt("fps", fps);
+            auto = savedInstanceState.getBoolean("auto", auto);
+            kbps = savedInstanceState.getInt("kbps", kbps);
+            bitrateTouched = savedInstanceState.getBoolean("bitrateTouched");
+        }
 
         step = findViewById(R.id.epsilonSetupStep);
         title = findViewById(R.id.epsilonSetupTitle);
@@ -96,7 +109,7 @@ public class EpsilonSetupActivity extends AppCompatActivity {
 
         primary.setOnClickListener(v -> {
             if (page == 1) {
-                showPage(2);
+                showPage(2, true);
             } else {
                 finishSetup(true);
             }
@@ -105,24 +118,21 @@ public class EpsilonSetupActivity extends AppCompatActivity {
             if (page == 1) {
                 finishSetup(false);
             } else {
-                showPage(1);
+                showPage(1, true);
             }
         });
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 if (page == 2) {
-                    showPage(1);
+                    showPage(1, true);
                 } else {
                     finishSetup(false);
                 }
             }
         });
 
-        if (savedInstanceState != null) {
-            page = savedInstanceState.getInt("page", 1);
-        }
-        showPage(page);
+        showPage(page, false);
         fitWidth();
     }
 
@@ -130,6 +140,11 @@ public class EpsilonSetupActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("page", page);
+        outState.putString("resolution", resolution);
+        outState.putInt("fps", fps);
+        outState.putBoolean("auto", auto);
+        outState.putInt("kbps", Math.round(bitrate.getValue()) * 1000);
+        outState.putBoolean("bitrateTouched", bitrateTouched);
     }
 
     @Override
@@ -303,7 +318,19 @@ public class EpsilonSetupActivity extends AppCompatActivity {
         autoText.setText(auto ? R.string.epsilon_setup_auto_on : R.string.epsilon_setup_auto_off);
     }
 
-    private void showPage(int p) {
+    /** The old page fades out; the new one comes in from the side it lies on, a short way, while it fades in. */
+    private void showPage(int p, boolean animate) {
+        View content = findViewById(R.id.epsilonSetupContent);
+        content.animate().cancel();
+        if (animate) {
+            content.animate().alpha(0.15f).setDuration(80).setInterpolator(new android.view.animation.LinearInterpolator())
+                    .withEndAction(() -> setPage(p, true));
+        } else {
+            setPage(p, false);
+        }
+    }
+
+    private void setPage(int p, boolean animate) {
         page = p;
         step.setText(getString(R.string.epsilon_setup_step, p, 2));
         page1.setVisibility(p == 1 ? View.VISIBLE : View.GONE);
@@ -321,6 +348,16 @@ public class EpsilonSetupActivity extends AppCompatActivity {
         }
         ScrollView scroll = findViewById(R.id.epsilonSetupScroll);
         scroll.scrollTo(0, 0);
+        View content = findViewById(R.id.epsilonSetupContent);
+        if (animate) {
+            boolean rtl = content.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            content.setTranslationX(dp((p == 2) != rtl ? 28 : -28));
+            content.animate().translationX(0).alpha(1).setDuration(200)
+                    .setInterpolator(new androidx.interpolator.view.animation.FastOutSlowInInterpolator());
+        } else {
+            content.setTranslationX(0);
+            content.setAlpha(1);
+        }
     }
 
     /** Done saves page 2's choices; Skip (or Back on page 1) keeps the defaults already saved. */

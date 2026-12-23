@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The glass look by day; values-night/glass.xml has the night. GlassTest checks the contrast. -->
+<resources>
+    <color name="glass_sky_top">#EBE8FF</color>
+    <color name="glass_sky_mid">#F0F0FB</color>
+    <color name="glass_sky_bottom">#F3F5F8</color>
+    <color name="glass_solid">#FFFFFF</color>
+    <color name="glass_ink_on">#21262E</color>
+    <color name="glass_ink_off">#8821262E</color>
+    <color name="glass_sub_on">#5C6673</color>
+    <color name="glass_sub_off">#885C6673</color>
+    <color name="glass_accent">#5A47D1</color>
+    <color name="glass_on_accent">#FFFFFF</color>
+    <color name="glass_soft">#DDD8FA</color>
+    <color name="glass_on_soft">#2A1F73</color>
+    <color name="glass_track">#DADEE6</color>
+    <color name="glass_line">#7A8290</color>
+    <color name="glass_faint">#1F21262E</color>
+    <color name="glass_field">#FFFFFF</color>
+    <color name="glass_field_rim">#3321262E</color>
+    <color name="glass_rim">#99FFFFFF</color>
+    <color name="glass_press">#1F5A47D1</color>
+    <!-- A game without a cover gets the same grey picture day and night -->
+    <color name="glass_on_blank_cover">#14181E</color>
+    <!-- Android 5 has no dark icons for the status bar, Android 8.0 none for the navigation bar -->
+    <color name="glass_status_bar">#4D4A7A</color>
+    <color name="glass_nav_bar">#000000</color>
+    <bool name="glass_day">true</bool>
+    <item name="glass_dim" type="dimen" format="float">0.32</item>
+</resources>

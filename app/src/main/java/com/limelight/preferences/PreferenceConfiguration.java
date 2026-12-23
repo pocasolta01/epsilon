@@ -47,6 +47,7 @@ public class PreferenceConfiguration {
     static final String POCASOLTA_AUTO_BITRATE_PREF_STRING = "checkbox_pocasolta_auto_bitrate";
     // pocasolta (build 13)
     public static final String AUTO_FAVOUR_PREF_STRING = "pocasolta_auto_favour";
+    private static final String SMOOTHING_PREF_STRING = "smoothing_buffer";
     private static final String VSYNC_TARGET_PREF_STRING = "vsync_present";   // same name as Diana's
     public static final String VSYNC_TARGET_AUTO = "auto", VSYNC_TARGET_ON = "on", VSYNC_TARGET_OFF = "off";
     private static final String ENABLE_ULTRA_LOW_LATENCY_PREF_STRING = "checkbox_ultra_low_latency";
@@ -237,10 +238,10 @@ public class PreferenceConfiguration {
     public int width, height, bitrate;
     public boolean pocasoltaAutoBitrate;
     public String autoFavour;       // what Auto favours when the link struggles: PocasoltaFavour
+    public int smoothingMs;   // smoothing buffer, 0 = off
     public String vsyncTargetMode = VSYNC_TARGET_AUTO;   // Balanced pacing: a refresh per frame
     public float fps;
 //    public String customBitrate;
-    public boolean forceTightThresholds = false; // default off
     public boolean enableUltraLowLatency;
     public String customResolution;
     public String customRefreshRate;
@@ -856,6 +857,7 @@ private static int getFramePacingValue(Context context) {
         // pocasolta: live automatic bitrate (needs an Apollo with /bitrate, such as pocasolta's build); off = the fixed bitrate above, as before
         config.pocasoltaAutoBitrate = prefs.getBoolean(POCASOLTA_AUTO_BITRATE_PREF_STRING, true);
         config.autoFavour = prefs.getString(AUTO_FAVOUR_PREF_STRING, com.limelight.utils.PocasoltaFavour.LATENCY.key);
+        config.smoothingMs = Integer.parseInt(prefs.getString(SMOOTHING_PREF_STRING, "0"));
         config.vsyncTargetMode = prefs.getString(VSYNC_TARGET_PREF_STRING, VSYNC_TARGET_AUTO);
 
         String audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG);
@@ -964,7 +966,7 @@ private static int getFramePacingValue(Context context) {
 
         config.enableKeyboardVibrate = prefs.getBoolean(CHECKBOX_ENABLE_KEYBOARD_VIBRATE,false);
         //兼容joycon手柄
-        config.enableJoyConFix = prefs.getBoolean("checkbox_joycon_fix",false);
+        config.enableJoyConFix = prefs.getBoolean("checkbox_enable_joyconfix",false);
         //全键盘透明度
         config.oscKeyboardOpacity = prefs.getInt("seekbar_keyboard_axi_opacity",DEFAULT_OPACITY);
 

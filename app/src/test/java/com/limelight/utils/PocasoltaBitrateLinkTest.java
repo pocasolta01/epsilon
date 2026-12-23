@@ -3,14 +3,18 @@ package com.limelight.utils;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import org.junit.After;
@@ -34,7 +38,7 @@ public class PocasoltaBitrateLinkTest {
     private final List<Boolean> sentWarm = Collections.synchronizedList(new ArrayList<>());
     private PocasoltaBitrateLink link;
 
-    private final class FakeConn implements PocasoltaBitrateLink.Conn {
+    private class FakeConn implements PocasoltaBitrateLink.Conn {
         final int id;
         volatile boolean closed;
         volatile int sentKbps;
@@ -301,5 +305,40 @@ public class PocasoltaBitrateLinkTest {
         waitFor("reply", 2000, () -> replies.size() >= 1);
         assertEquals("c1:14988", written.get(0));   // what Apollo's encoder ran at for a 20000 start on the S26
         assertEquals(20000, replies.get(0)[2]);
+    }
+
+    /** The stream can end while a request is being written: that must not throw on the sender thread (it closed the app). */
+    @Test
+    public void closingDuringAWriteIsQuiet() throws Exception {
+        CountDownLatch writing = new CountDownLatch(1), go = new CountDownLatch(1);
+        AtomicReference<Throwable> crash = new AtomicReference<>();
+        Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, e) -> crash.set(e));
+        try {
+            FakeConn slow = new FakeConn(99) {
+                @Override
+                public void send(int kbps) {
+                    writing.countDown();
+                    boolean done = false;
+                    while (!done) {   // like a socket write: an interrupt doesn't end it
+                        try {
+                            go.await();
+                            done = true;
+                        } catch (InterruptedException ignored) {
+                        }
+                    }
+                }
+            };
+            dialer = () -> slow;
+            newLink().request(5000, "down");
+            assertTrue(writing.await(2, TimeUnit.SECONDS));
+            link.close();
+            go.countDown();
+            waitFor("the connection closed", 2000, () -> slow.closed);
+            Thread.sleep(100);
+            assertNull(crash.get());
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before);
+        }
     }
 }

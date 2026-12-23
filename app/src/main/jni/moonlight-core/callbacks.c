@@ -164,9 +164,19 @@ void BridgeDrCleanup(void) {
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeDrCleanupMethod);
 }
 
+// Epsilon: the capture time of the frame being submitted, read back on the same thread by the stream test
+static uint32_t LastRtpTimestamp;
+
+JNIEXPORT jint JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_getLastRtpTimestamp(JNIEnv *env, jclass clazz) {
+    return (jint)LastRtpTimestamp;
+}
+
 int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
     JNIEnv* env = GetThreadEnv();
     int ret;
+
+    LastRtpTimestamp = decodeUnit->rtpTimestamp;
 
     // Increase the size of our frame data buffer if our frame won't fit
     if ((*env)->GetArrayLength(env, DecodedFrameBuffer) < decodeUnit->fullLength) {

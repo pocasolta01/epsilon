@@ -41,6 +41,12 @@ public final class PocasoltaVsyncTarget {
         return streamFps > 0 && displayHz > 0 && streamFps <= displayHz * 1.05f;
     }
 
+    /** The screen really refreshes too slowly for this stream right now (battery saver, 60 Hz setting, just woken up). */
+    public boolean tooSlowFor(int streamFps) {
+        Snapshot s = snapshot;
+        return s != null && !fits(streamFps, 1e9f / s.periodNs);
+    }
+
     /**
      * The earliest refresh the system offers now. nextPresentNs is the one after it (0 = not known), to get the
      * refresh period; fallbackPeriodNs is used when that makes no sense.

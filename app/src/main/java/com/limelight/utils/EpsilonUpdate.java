@@ -13,6 +13,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
+
 import com.limelight.BuildConfig;
 import com.limelight.LimeLog;
 import com.limelight.R;
@@ -27,6 +29,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,7 +55,35 @@ public final class EpsilonUpdate {
         long size;
     }
 
+    /** Android's "update this app?" question while Settings is not on screen: Android doesn't let it open then. */
+    private static Intent question;
+    private static Activity onScreen;
+
     private EpsilonUpdate() {
+    }
+
+    /** Settings comes to the screen (on) or leaves it. */
+    public static void settingsOnScreen(Activity activity, boolean on) {
+        if (on) {
+            onScreen = activity;
+            showQuestion();
+        } else if (onScreen == activity) {
+            onScreen = null;
+        }
+    }
+
+    /** On top of Settings and in the same task: in a task of its own it was lost when Epsilon was opened from its icon. */
+    private static void showQuestion() {
+        if (question == null || onScreen == null) {
+            return;
+        }
+        Intent ask = question;
+        question = null;
+        try {
+            onScreen.startActivity(ask);
+        } catch (Exception e) {
+            LimeLog.warning("Update: can't show the installer: " + e);
+        }
     }
 
     /** Build number of a tag or file name such as "v20.2.6-pocasolta10" or "Epsilon-20.2.6-pocasolta10.apk"; -1 if none. */
@@ -104,6 +136,16 @@ public final class EpsilonUpdate {
         return r;
     }
 
+    /** Release notes are Markdown; the dialog shows plain text: no **bold** marks, headings or [links](url), "-" as a dot. */
+    static String plainNotes(String md) {
+        return md.replace("\r", "")
+                .replaceAll("(?m)^#{1,6} +", "")
+                .replaceAll("(?m)^( *)[-*] +", "$1• ")
+                .replaceAll("\\[([^\\]\n]+)\\]\\(([^)\\s]+)\\)", "$1 ($2)")
+                .replace("**", "")
+                .replace("`", "");
+    }
+
     /** Settings: check now and show the answer. */
     public static void checkAndAsk(Activity activity) {
         Context app = activity.getApplicationContext();
@@ -125,7 +167,7 @@ public final class EpsilonUpdate {
             final Release found = r;
             final int status = http;
             ui.post(() -> {
-                if (activity.isFinishing()) {
+                if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 if (found == null) {
@@ -138,7 +180,8 @@ public final class EpsilonUpdate {
                             .setPositiveButton(android.R.string.ok, null)
                             .show();
                 } else {
-                    String notes = found.notes.length() > 3000 ? found.notes.substring(0, 3000) + "…" : found.notes;
+                    String all = plainNotes(found.notes);
+                    String notes = all.length() > 3000 ? all.substring(0, 3000) + "…" : all;
                     new AlertDialog.Builder(activity)
                             .setTitle(activity.getString(R.string.update_title_new, found.version))
                             .setMessage(activity.getString(R.string.update_new, BuildConfig.VERSION_NAME,
@@ -154,20 +197,31 @@ public final class EpsilonUpdate {
     private static void download(Activity activity, Release r) {
         Context app = activity.getApplicationContext();
         Handler ui = new Handler(Looper.getMainLooper());
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AtomicInteger shown = new AtomicInteger();
         AlertDialog progress = new AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.update_title_new, r.version))
                 .setMessage(activity.getString(R.string.update_downloading, 0))
                 .setCancelable(false)
+                .setNegativeButton(android.R.string.cancel, (d, w) -> cancelled.set(true))
                 .show();
         new Thread(() -> {
-            String error = install(app, r, pct -> ui.post(() ->
-                    progress.setMessage(app.getString(R.string.update_downloading, pct)))) ? null : "x";
+            boolean done = install(activity, r, pct -> {
+                if (cancelled.get()) {
+                    return false;
+                }
+                // The activity's text: in the language picked in Settings
+                if (shown.getAndSet(pct) != pct) {
+                    ui.post(() -> progress.setMessage(activity.getString(R.string.update_downloading, pct)));
+                }
+                return true;
+            });
             ui.post(() -> {
                 try {
                     progress.dismiss();
                 } catch (Exception ignored) {
                 }
-                if (error != null) {
+                if (!done && !cancelled.get()) {
                     Toast.makeText(app, R.string.update_failed, Toast.LENGTH_LONG).show();
                 }
             });
@@ -175,13 +229,22 @@ public final class EpsilonUpdate {
     }
 
     private interface Progress {
-        void at(int percent);
+        /** False = stop: the user pressed Cancel. Asked after every block. */
+        boolean at(int percent);
     }
 
     /** Downloads into a PackageInstaller session (checked against GitHub's sha256 when it gives one) and commits it;
      *  Android then shows its own "update this app?" screen. Android also refuses an APK signed with another key. */
-    private static boolean install(Context app, Release r, Progress p) {
+    private static boolean install(Activity activity, Release r, Progress p) {
+        Context app = activity.getApplicationContext();
         PackageInstaller pi = app.getPackageManager().getPackageInstaller();
+        // Left over from an earlier try (the app was closed half way): each one keeps its whole download
+        for (PackageInstaller.SessionInfo old : pi.getMySessions()) {
+            try {
+                pi.abandonSession(old.getSessionId());
+            } catch (Exception ignored) {
+            }
+        }
         int id = -1;
         try {
             PackageInstaller.SessionParams sp =
@@ -195,7 +258,6 @@ public final class EpsilonUpdate {
                 }
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
                 long n = 0;
-                int last = -1;
                 try (InputStream in = c.getInputStream(); OutputStream out = s.openWrite("epsilon.apk", 0, r.size)) {
                     byte[] b = new byte[65536];
                     for (int k; (k = in.read(b)) > 0; ) {
@@ -205,10 +267,8 @@ public final class EpsilonUpdate {
                         }
                         out.write(b, 0, k);
                         md.update(b, 0, k);
-                        int pct = (int) (n * 100 / r.size);
-                        if (pct != last) {
-                            last = pct;
-                            p.at(pct);
+                        if (!p.at((int) (n * 100 / r.size))) {
+                            throw new Exception("cancelled");
                         }
                     }
                     s.fsync(out);
@@ -225,7 +285,8 @@ public final class EpsilonUpdate {
                         throw new Exception("sha256");
                     }
                 }
-                String action = app.getPackageName() + ".UPDATE_INSTALL";
+                // One name per session, so an older receiver never answers for this one
+                String action = app.getPackageName() + ".UPDATE_INSTALL." + id;
                 BroadcastReceiver receiver = new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context c2, Intent i) {
@@ -233,15 +294,12 @@ public final class EpsilonUpdate {
                         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                             Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
                             if (ask != null) {
-                                ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                try {
-                                    c2.startActivity(ask);
-                                } catch (Exception e) {
-                                    LimeLog.warning("Update: can't show the installer: " + e);
-                                }
+                                question = ask;
+                                showQuestion();
                             }
                             return;
                         }
+                        question = null;
                         try {
                             c2.unregisterReceiver(this);
                         } catch (Exception ignored) {
@@ -253,12 +311,9 @@ public final class EpsilonUpdate {
                         }
                     }
                 };
-                // not exported: only this app's own PendingIntent reaches it
-                if (Build.VERSION.SDK_INT >= 33) {
-                    app.registerReceiver(receiver, new IntentFilter(action), Context.RECEIVER_NOT_EXPORTED);
-                } else {
-                    app.registerReceiver(receiver, new IntentFilter(action), app.getPackageName() + ".NONE", null);
-                }
+                // Not exported: only this app's own PendingIntent reaches it. Before Android 13 ContextCompat asks for a
+                // permission that only this app holds (one nobody declares would also have shut out our own).
+                ContextCompat.registerReceiver(app, receiver, new IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT
                         | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 s.commit(PendingIntent.getBroadcast(app, id, new Intent(action).setPackage(app.getPackageName()), flags)

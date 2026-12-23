@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Touch and controller focus on a card -->
+<!-- Padding 0: a grid makes its selector bigger by the drawing's own padding, so the insets below cancelled out and the
+     glow reached past the card -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/glass_press"
+    android:paddingLeft="0dp" android:paddingTop="0dp" android:paddingRight="0dp" android:paddingBottom="0dp">
+    <item android:id="@android:id/mask">
+        <inset android:inset="5dp"><shape><solid android:color="#FFFFFFFF" /><corners android:radius="10dp" /></shape></inset>
+    </item>
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <inset android:inset="5dp"><shape><stroke android:width="2.5dp" android:color="@color/glass_accent" /><corners android:radius="10dp" /></shape></inset>
+            </item>
+        </selector>
+    </item>
+</ripple>

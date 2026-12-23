@@ -7,7 +7,7 @@
     <PreferenceCategory
         android:key="category_video_settings"
         android:title="@string/category_video_settings"
-        app:initialExpandedChildrenCount="3"
+        app:initialExpandedChildrenCount="5"
         app:iconSpaceReserved="false">
         <ListPreference
             android:defaultValue="1280x720"
@@ -37,18 +37,6 @@
             seekbar:keyStep="1000"
             seekbar:min="500"
             seekbar:step="500" />
-        <com.limelight.preferences.SeekBarPreference
-            android:dialogMessage="@string/summary_seekbar_metered_bitrate"
-            android:key="seekbar_metered_bitrate_kbps"
-            android:max="300000"
-            android:summary="@string/summary_seekbar_metered_bitrate"
-            android:text="@string/suffix_seekbar_bitrate_mbps"
-            android:title="@string/title_seekbar_metered_bitrate"
-            app:iconSpaceReserved="false"
-            seekbar:divisor="1000"
-            seekbar:keyStep="1000"
-            seekbar:min="0"
-            seekbar:step="500" />
         <CheckBoxPreference
             android:defaultValue="true"
             android:key="checkbox_pocasolta_auto_bitrate"
@@ -63,6 +51,43 @@
             android:key="pocasolta_auto_favour"
             android:summary="@string/summary_pocasolta_favour"
             android:title="@string/title_pocasolta_favour"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:dialogMessage="@string/summary_seekbar_metered_bitrate"
+            android:key="seekbar_metered_bitrate_kbps"
+            android:max="300000"
+            android:summary="@string/summary_seekbar_metered_bitrate"
+            android:text="@string/suffix_seekbar_bitrate_mbps"
+            android:title="@string/title_seekbar_metered_bitrate"
+            app:iconSpaceReserved="false"
+            seekbar:divisor="1000"
+            seekbar:keyStep="1000"
+            seekbar:min="0"
+            seekbar:step="500" />
+        <EditTextPreference
+            android:defaultValue="1920x1080"
+            android:dialogTitle="@string/dialog_custom_resolution"
+            android:key="edit_diy_w_h"
+            android:singleLine="true"
+            android:summary="@string/summary_custom_resolution"
+            android:title="@string/title_custom_resolution"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="custom_refresh_rate"
+            android:defaultValue="59.94"
+            android:dialogMessage="@string/dialog_custom_refresh_rate"
+            android:dialogTitle="@string/title_custom_refresh_rate"
+            android:summary="@string/summary_custom_refresh_rate"
+            android:title="@string/title_custom_refresh_rate"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="edit_diy_bitrate"
+            android:defaultValue="20"
+            android:dialogMessage="@string/dialog_manual_enter_bitrate"
+            android:dialogTitle="@string/title_manual_enter_bitrate"
+            android:singleLine="true"
+            android:summary="@string/summary_manual_enter_bitrate"
+            android:title="@string/title_manual_enter_bitrate"
             app:iconSpaceReserved="false" />
 
         <ListPreference
@@ -81,6 +106,14 @@
             android:summary="@string/summary_vsync_present"
             android:title="@string/title_vsync_present"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="0"
+            android:entries="@array/smoothing_buffer_names"
+            android:entryValues="@array/smoothing_buffer_values"
+            android:key="smoothing_buffer"
+            android:summary="@string/summary_smoothing_buffer"
+            android:title="@string/title_smoothing_buffer"
+            app:iconSpaceReserved="false" />
     <CheckBoxPreference
         android:defaultValue="false"
         android:key="pref_low_latency_frame_balance"
@@ -93,12 +126,6 @@
             android:key="checkbox_ultra_low_latency"
             android:summary="@string/summary_checkbox_ultra_low_latency"
             android:title="@string/title_checkbox_ultra_low_latency"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_forceTightThresholds"
-            android:summary="@string/summary_checkbox_forceTightThresholds"
-            android:title="@string/title_checkbox_forceTightThresholds"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="true"
@@ -150,34 +177,6 @@
             android:key="list_video_scale_mode"
             android:summary="@string/summary_video_scale_mode"
             android:title="@string/title_video_scale_mode"
-            app:iconSpaceReserved="false" />
-
-        <EditTextPreference
-            android:defaultValue="1920x1080"
-            android:dialogTitle="@string/dialog_custom_resolution"
-            android:key="edit_diy_w_h"
-            android:singleLine="true"
-            android:summary="@string/summary_custom_resolution"
-            android:title="@string/title_custom_resolution"
-            app:iconSpaceReserved="false" />
-
-        <EditTextPreference
-            android:key="edit_diy_bitrate"
-            android:defaultValue="20"
-            android:dialogMessage="@string/dialog_manual_enter_bitrate"
-            android:dialogTitle="@string/title_manual_enter_bitrate"
-            android:singleLine="true"
-            android:summary="@string/summary_manual_enter_bitrate"
-            android:title="@string/title_manual_enter_bitrate"
-            app:iconSpaceReserved="false" />
-
-        <EditTextPreference
-            android:key="custom_refresh_rate"
-            android:defaultValue="59.94"
-            android:dialogMessage="@string/dialog_custom_refresh_rate"
-            android:dialogTitle="@string/title_custom_refresh_rate"
-            android:summary="@string/summary_custom_refresh_rate"
-            android:title="@string/title_custom_refresh_rate"
             app:iconSpaceReserved="false" />
 
         <CheckBoxPreference
@@ -402,7 +401,6 @@
             android:key="checkbox_remember_mouse_mode"
             android:summary="@string/summary_checkbox_remember_mouse_mode"
             android:title="@string/title_checkbox_remember_mouse_mode"
-            android:dependency="checkbox_mouse_emulation"
             app:iconSpaceReserved="false" />
 
         <CheckBoxPreference
@@ -556,7 +554,7 @@
     <PreferenceCategory
         android:key="category_ui_settings"
         android:title="@string/category_ui_settings"
-        app:initialExpandedChildrenCount="3"
+        app:initialExpandedChildrenCount="4"
         app:iconSpaceReserved="false">
         <CheckBoxPreference
             android:defaultValue="false"
@@ -576,6 +574,14 @@
             android:key="checkbox_enable_floating_button"
             android:summary="@string/summary_floating_button"
             android:title="@string/title_floating_button"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="dark"
+            android:entries="@array/stream_menu_look_names"
+            android:entryValues="@array/stream_menu_look_values"
+            android:key="stream_menu_look"
+            android:summary="@string/summary_stream_menu_look"
+            android:title="@string/title_stream_menu_look"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:key="checkbox_full_screen"

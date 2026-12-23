@@ -142,9 +142,9 @@ public class SeekBarPreference extends Preference
 
         AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(context);
         dialogBuilder.setTitle(getTitle());
-        dialogBuilder.setView(layout);
+        dialogBuilder.setView(com.limelight.utils.UiHelper.scrolling(context, layout));
 
-        dialogBuilder.setPositiveButton("OK", (dialog, which) -> {
+        dialogBuilder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
             if (shouldPersist()) {
                 currentValue = seekBar.getProgress() + minValue;
                 persistInt(currentValue);

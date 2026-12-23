@@ -12,6 +12,7 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Log;
 
+import com.limelight.R;
 import com.limelight.nvstream.http.HostHttpResponseException;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.jni.MoonBridge;
@@ -72,9 +73,10 @@ public class PocasoltaBitrate {
     static final int CLEAN_SECONDS_TO_RAISE_FAR = 3;
 
     private final Context ctx;
+    private final android.content.res.Resources texts;   // the activity's: in the language picked in Settings
     private final NvHTTP http;
     private final Listener listener;
-    private final String netKey;
+    private final String netKey, host;
     private volatile int max;          // the slider: the ceiling as picked
     private volatile int ceiling;      // Auto's: the same, but never under MIN_KBPS
     private final int floor;
@@ -121,11 +123,13 @@ public class PocasoltaBitrate {
     public PocasoltaBitrate(Context ctx, NvHTTP http, String host, String hostId, int ceilingKbps, boolean autoOn,
                      PocasoltaFavour favour, int fps, int audioChannels, Listener listener) {
         this.ctx = ctx.getApplicationContext();
+        this.texts = ctx.getResources();
         this.http = http;
         this.listener = listener;
         this.max = ceilingKbps;
         this.ceiling = Math.max(MIN_KBPS, ceilingKbps);
         this.floor = floorFor(fps);
+        this.host = host;
         this.netKey = networkKey(ctx, host);
         this.auto = autoOn;
         this.favour = favour;
@@ -148,14 +152,14 @@ public class PocasoltaBitrate {
             cleanEnd = false;
         }
         int s;
-        if (!autoOn || hostLive != 1) {
+        if (hostLive != 1) {
             s = ceiling;
         } else if (learned > 0) {
             s = cleanEnd ? (int) (learned * 1.25) : learned;
         } else {
             s = netKey.startsWith("lan|") ? ceiling : netKey.endsWith("|cell") ? UNKNOWN_CELL_START : UNKNOWN_REMOTE_START;
         }
-        this.start = clamp(s);
+        this.start = autoOn ? clamp(s) : ceilingKbps;   // Auto off: exactly the bitrate in Settings, also under Auto's floor
         this.startLearned = autoOn && hostLive == 1 && learned > 0;
         this.target = start;
         this.want = start;
@@ -350,9 +354,9 @@ public class PocasoltaBitrate {
     public String overlayText() {
         String mbps = formatMbps(target);
         if (!supported) {
-            return "Bitrate: " + mbps + " (fixed: this PC can't change it live)";
+            return texts.getString(R.string.pocasolta_overlay_unsupported, mbps);
         }
-        return "Bitrate: " + (auto ? "auto " : "manual ") + mbps;
+        return texts.getString(auto ? R.string.pocasolta_overlay_auto : R.string.pocasolta_overlay_fixed, mbps);
     }
 
     public static String formatMbps(int kbps) {
@@ -543,8 +547,7 @@ public class PocasoltaBitrate {
             updateWarm();
             rememberHost(-1);
             if (listener != null && hostLive != -1) {   // said once per PC, not on every stream
-                listener.onPocasoltaBitrateMessage("This PC can't change the bitrate during a stream: it stays at "
-                        + formatMbps(target) + ".");
+                listener.onPocasoltaBitrateMessage(texts.getString(R.string.pocasolta_bitrate_stays, formatMbps(target)));
             }
         }
     }
@@ -558,6 +561,12 @@ public class PocasoltaBitrate {
         }
         if (!wasAuto) {
             return;   // a manual pick says nothing about the network
+        }
+        String endKey = networkKey(ctx, host);
+        if (!endKey.equals(netKey)) {
+            // Wi-Fi to mobile data on the way (Tailscale keeps the stream): it belongs to neither
+            Log.i(TAG, "nothing learned: the network changed from " + netKey + " to " + endKey);
+            return;
         }
         // Build 13: the figures behind the setting's rough numbers (this link, last stream)
         if (topAuto > 0 && lowRtt > 0) {

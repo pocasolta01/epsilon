@@ -49,15 +49,24 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         return itemList.remove(computer);
     }
 
+    private static void fadeTo(View v, float alpha, boolean animate) {
+        v.animate().cancel();
+        if (animate) {
+            v.animate().alpha(alpha).setDuration(180);
+        } else {
+            v.setAlpha(alpha);
+        }
+    }
+
     @Override
     public void populateView(View parentView, ImageView imgView, RelativeLayout gridMask, ProgressBar prgView, TextView txtView, ImageView overlayView, PcView.ComputerObject obj) {
+        // The same PC in this card as before: found or lost fades instead of jumping
+        boolean same = obj.details.uuid != null && obj.details.uuid.equals(txtView.getTag());
+        txtView.setTag(obj.details.uuid);
+        boolean online = obj.details.state == ComputerDetails.State.ONLINE;
+
         imgView.setImageResource(R.drawable.ic_computer);
-        if (obj.details.state == ComputerDetails.State.ONLINE) {
-            imgView.setAlpha(1.0f);
-        }
-        else {
-            imgView.setAlpha(0.4f);
-        }
+        fadeTo(imgView, online ? 1.0f : 0.4f, same);
 
         if (obj.details.state == ComputerDetails.State.UNKNOWN) {
             prgView.setVisibility(View.VISIBLE);
@@ -67,12 +76,7 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         }
 
         txtView.setText(obj.details.name);
-        if (obj.details.state == ComputerDetails.State.ONLINE) {
-            txtView.setAlpha(1.0f);
-        }
-        else {
-            txtView.setAlpha(0.4f);
-        }
+        fadeTo(txtView, online ? 1.0f : 0.7f, same);
 
         if (obj.details.state == ComputerDetails.State.OFFLINE) {
             overlayView.setImageResource(R.drawable.ic_pc_offline);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android draws the launch screen with the phone's own dark mode, before the app can look at the clock. It is always
+         dark, as it was before the glass look, so that it never flashes white at night. -->
+    <style name="GlassBaseTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowSplashScreenBackground">#171920</item>
+        <item name="popupMenuBackground">@drawable/glass_popup</item>
+    </style>
+</resources>

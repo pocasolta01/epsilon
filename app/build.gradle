@@ -12,8 +12,8 @@ android {
         targetSdk 34
 
         // Epsilon (modified by pocasolta): own package and numbering, based on Artemis 20.2.6
-        versionName "20.2.6-pocasolta13"
-        versionCode = 13
+        versionName "20.2.6-pocasolta15"
+        versionCode = 15
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'

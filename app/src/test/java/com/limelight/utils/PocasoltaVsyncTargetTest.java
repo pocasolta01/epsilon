@@ -97,6 +97,17 @@ public class PocasoltaVsyncTargetTest {
     }
 
     @Test
+    public void screenThatWakesUpAt60HzIsUsedOnceItIsAt120() {
+        PocasoltaVsyncTarget t = new PocasoltaVsyncTarget();
+        assertFalse("nothing known yet", t.tooSlowFor(120));
+        t.onVsync(1_000_000_000L, 995_000_000L, 1_016_666_667L, 16_666_667L, 990_000_000L);
+        assertTrue(t.tooSlowFor(120));
+        assertFalse(t.tooSlowFor(60));
+        t.onVsync(1_100_000_000L, 1_095_000_000L, 1_108_333_333L, 8_333_333L, 1_090_000_000L);
+        assertFalse(t.tooSlowFor(120));
+    }
+
+    @Test
     public void moreFramesThanRefreshesDoNotFit() {
         assertTrue(PocasoltaVsyncTarget.fits(60, 59.94f));
         assertTrue(PocasoltaVsyncTarget.fits(60, 120f));

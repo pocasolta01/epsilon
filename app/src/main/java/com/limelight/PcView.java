@@ -62,7 +62,7 @@ import android.widget.RelativeLayout;
 import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
 
-import androidx.appcompat.app.AppCompatActivity;
+import com.limelight.utils.GlassActivity;
 import androidx.preference.PreferenceManager;
 
 import org.xmlpull.v1.XmlPullParserException;
@@ -70,7 +70,12 @@ import org.xmlpull.v1.XmlPullParserException;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-public class PcView extends AppCompatActivity implements AdapterFragmentCallbacks {
+public class PcView extends GlassActivity implements AdapterFragmentCallbacks {
+    @Override
+    protected boolean followsClock() {
+        return true;
+    }
+
     private RelativeLayout noPcFoundLayout;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
@@ -157,6 +162,12 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         ImageButton settingsButton = findViewById(R.id.settingsButton);
         ImageButton addComputerButton = findViewById(R.id.manuallyAddPc);
         ImageButton helpButton = findViewById(R.id.helpButton);
+        // Rounded press and focus like the dialogs' buttons (Android's is a square); the padding sets the icon's size
+        for (ImageButton b : new ImageButton[]{settingsButton, addComputerButton, helpButton}) {
+            int left = b.getPaddingLeft(), top = b.getPaddingTop(), right = b.getPaddingRight(), bottom = b.getPaddingBottom();
+            b.setBackgroundResource(R.drawable.glass_button);
+            b.setPadding(left, top, right, bottom);
+        }
         ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
 
         settingsButton.setOnClickListener(new OnClickListener() {
@@ -607,7 +618,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(context);
         dialogBuilder.setTitle(R.string.pcview_menu_pair_pc_otp);
-        dialogBuilder.setView(layout);
+        dialogBuilder.setView(UiHelper.scrolling(context, layout));
 
         dialogBuilder.setPositiveButton(getString(R.string.proceed), null);
 
@@ -883,8 +894,11 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             noPcFoundLayout.setVisibility(View.INVISIBLE);
         }
 
-        // Notify the view that the data has changed
-        pcGridAdapter.notifyDataSetChanged();
+        // Epsilon: redraw only when something on the card changed. Every PC reports here each
+        // 1.5 s, and Android drops a tap that lands while a list has a redraw pending.
+        if (existingEntry == null || existingEntry.lookChanged()) {
+            pcGridAdapter.notifyDataSetChanged();
+        }
     }
 
     @Override
@@ -918,12 +932,29 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
     public static class ComputerObject {
         public ComputerDetails details;
+        // What the card last showed. Kept apart from details, which the polling thread
+        // changes in place, so comparing two details objects would never see a change.
+        private String look;
 
         public ComputerObject(ComputerDetails details) {
             if (details == null) {
                 throw new IllegalArgumentException("details must not be null");
             }
             this.details = details;
+            this.look = lookOf(details);
+        }
+
+        /** Everything PcGridAdapter.populateView() draws. */
+        static String lookOf(ComputerDetails details) {
+            return details.state + "|" + details.pairState + "|" + details.name;
+        }
+
+        /** True once for each change of what the card shows. */
+        boolean lookChanged() {
+            String now = lookOf(details);
+            if (now.equals(look)) return false;
+            look = now;
+            return true;
         }
 
         @Override

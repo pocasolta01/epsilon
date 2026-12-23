@@ -12,7 +12,7 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.util.Log;
 
-import androidx.appcompat.app.AppCompatActivity;
+import com.limelight.utils.GlassActivity;
 
 import com.limelight.computers.ComputerDatabaseManager;
 import com.limelight.computers.ComputerManagerListener;
@@ -44,7 +44,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-public class ShortcutTrampoline extends AppCompatActivity {
+public class ShortcutTrampoline extends GlassActivity {
     private PreferenceConfiguration prefConfig;
     private String uuidString;
     private NvApp app;
@@ -107,15 +107,23 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                 return;
                             }
 
+                            // details is shared with the polling and network threads, which can put it back to
+                            // UNKNOWN before the UI thread gets to it. Decide with what it says right now.
+                            final ComputerDetails.State state = details.state;
+                            final PairingManager.PairState pairState = details.pairState;
+
                             // Try to wake the target PC if it's not online (up to some retry limit)
-                            if (details.state != ComputerDetails.State.ONLINE && details.macAddress != null && --wakeHostTries >= 0) {
+                            if (state != ComputerDetails.State.ONLINE && details.macAddress != null && --wakeHostTries >= 0) {
                                 try {
                                     // Make a best effort attempt to wake the target PC
                                     WakeOnLanSender.sendWolPacket(computer);
 
                                     // If we sent at least one WoL packet, reset the computer state
-                                    // to force ComputerManager to poll it again.
-                                    managerBinder.invalidateStateForComputer(computer.uuid);
+                                    // to force ComputerManager to poll it again. Not when it is UNKNOWN already:
+                                    // this waits for a running poll, and would then throw away its answer.
+                                    if (state != ComputerDetails.State.UNKNOWN) {
+                                        managerBinder.invalidateStateForComputer(computer.uuid);
+                                    }
                                     return;
                                 } catch (IOException e) {
                                     // If we got an exception, we couldn't send a single WoL packet,
@@ -124,7 +132,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                 }
                             }
 
-                            if (details.state != ComputerDetails.State.UNKNOWN) {
+                            if (state != ComputerDetails.State.UNKNOWN) {
                                 runOnUiThread(new Runnable() {
                                     @Override
                                     public void run() {
@@ -141,7 +149,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                             return;
                                         }
 
-                                        if (details.state == ComputerDetails.State.ONLINE && details.pairState == PairingManager.PairState.PAIRED) {
+                                        if (state == ComputerDetails.State.ONLINE && pairState == PairingManager.PairState.PAIRED) {
                                             
                                             // Launch game if provided app ID, otherwise launch app view
                                             if (app != null) {
@@ -204,13 +212,13 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                             }
                                             
                                         }
-                                        else if (details.state == ComputerDetails.State.OFFLINE) {
+                                        else if (state == ComputerDetails.State.OFFLINE) {
                                             // Computer offline - display an error dialog
                                             Dialog.displayDialog(ShortcutTrampoline.this,
                                                     getResources().getString(R.string.conn_error_title),
                                                     getResources().getString(R.string.error_pc_offline),
                                                     true);
-                                        } else if (details.pairState != PairingManager.PairState.PAIRED) {
+                                        } else if (pairState != PairingManager.PairState.PAIRED) {
                                             // Computer not paired - display an error dialog
                                             Dialog.displayDialog(ShortcutTrampoline.this,
                                                     getResources().getString(R.string.conn_error_title),
@@ -353,6 +361,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiHelper.setLocale(this);
 
         prefConfig = PreferenceConfiguration.readPreferences(this);
 

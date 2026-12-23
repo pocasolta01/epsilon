@@ -702,7 +702,7 @@ public class ComputerManagerService extends Service {
         // Poll all addresses in parallel to speed up the process
         LimeLog.info("Starting parallel poll for "+details.name+" ("+details.localAddress +", "+details.remoteAddress +", "+details.manualAddress+", "+details.ipv6Address+")");
         ComputerDetails polledDetails = parallelPollPc(details);
-        LimeLog.info("Parallel poll for "+details.name+" returned address: "+details.activeAddress);
+        LimeLog.info("Parallel poll for "+details.name+" returned address: "+(polledDetails != null ? polledDetails.activeAddress : null));
 
         if (polledDetails != null) {
             details.update(polledDetails);

@@ -14,15 +14,90 @@
         -->
     </style>
 
+    <!-- The glass look (light by day, dark by night: utils/GlassActivity) for every screen except the stream -->
+    <style name="GlassBaseTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
+
     <!-- Application theme. -->
-    <style name="AppTheme" parent="AppBaseTheme">
-        <!-- All customizations that are NOT specific to a particular API-level can go here. -->
+    <style name="AppTheme" parent="GlassBaseTheme">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:statusBarColor">#1A1A1A</item>
-        <item name="android:navigationBarColor">#1A1A1A</item>
-        <item name="android:colorBackground">#1A1A1A</item>
-        <item name="android:windowBackground">#1A1A1A</item>
+        <item name="colorPrimary">@color/glass_accent</item>
+        <item name="colorOnPrimary">@color/glass_on_accent</item>
+        <item name="colorAccent">@color/glass_accent</item>
+        <item name="android:colorAccent">@color/glass_accent</item>
+        <item name="colorControlActivated">@color/glass_accent</item>
+        <item name="android:textColorPrimary">@color/glass_ink</item>
+        <item name="android:textColorSecondary">@color/glass_sub</item>
+        <item name="android:textColorAlertDialogListItem">@color/glass_ink</item>
+        <item name="colorControlNormal">@color/glass_sub</item>
+        <item name="android:colorBackground">@color/glass_sky_mid</item>
+        <item name="android:windowBackground">@drawable/glass_sky</item>
+        <item name="android:statusBarColor">@color/glass_status_bar</item>
+        <item name="android:navigationBarColor">@color/glass_nav_bar</item>
+        <item name="android:windowLightStatusBar">@bool/glass_day</item>
+        <item name="android:windowLightNavigationBar">@bool/glass_day</item>
+        <item name="alertDialogTheme">@style/GlassDialog</item>
+        <item name="android:alertDialogTheme">@style/GlassDialog</item>
+        <item name="colorPrimaryContainer">@color/glass_accent</item>
+        <item name="colorOnPrimaryContainer">@color/glass_on_accent</item>
+        <item name="colorSecondary">@color/glass_accent</item>
+        <item name="colorOnSecondary">@color/glass_on_accent</item>
+        <item name="colorSecondaryContainer">@color/glass_soft</item>
+        <item name="colorOnSecondaryContainer">@color/glass_on_soft</item>
+        <item name="colorSurface">@color/glass_solid</item>
+        <item name="colorOnSurface">@color/glass_ink_on</item>
+        <item name="colorSurfaceVariant">@color/glass_track</item>
+        <item name="colorOnSurfaceVariant">@color/glass_sub_on</item>
+        <item name="colorSurfaceContainer">@color/glass_solid</item>
+        <item name="colorSurfaceContainerHighest">@color/glass_track</item>
+        <item name="colorOutline">@color/glass_line</item>
+        <item name="colorOutlineVariant">@color/glass_faint</item>
+    </style>
+
+    <!-- Dialogs. They must not inherit AppTheme: a dialog's window has its own background and size. -->
+    <style name="GlassDialog" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <item name="colorPrimary">@color/glass_accent</item>
+        <item name="colorAccent">@color/glass_accent</item>
+        <item name="android:colorAccent">@color/glass_accent</item>
+        <item name="colorControlActivated">@color/glass_accent</item>
+        <item name="colorControlNormal">@color/glass_sub</item>
+        <item name="android:textColorPrimary">@color/glass_ink</item>
+        <item name="android:textColorSecondary">@color/glass_sub</item>
+        <item name="android:textColorAlertDialogListItem">@color/glass_ink</item>
+        <item name="textColorAlertDialogListItem">@color/glass_ink</item>
+        <item name="android:windowBackground">@drawable/glass_dialog</item>
+        <item name="buttonBarButtonStyle">@style/GlassDialogButton</item>
+        <item name="buttonBarPositiveButtonStyle">@style/GlassDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/GlassDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/GlassDialogButton</item>
+        <item name="android:buttonBarButtonStyle">@style/GlassDialogButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/GlassDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/GlassDialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/GlassDialogButton</item>
+        <item name="android:windowElevation">0dp</item>
+        <item name="android:backgroundDimAmount">@dimen/glass_dim</item>
+        <!-- Android 12+: the whole screen behind, because a blur of the dialog alone would also cover its shadow -->
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">20dp</item>
+    </style>
+
+    <style name="GlassDialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/glass_button_text</item>
+        <item name="android:background">@drawable/glass_button</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="textAllCaps">false</item>
+    </style>
+
+    <!-- Dialogs over the stream (utils/Glass.stream): no blur, solid -->
+    <style name="GlassStreamDialog" parent="GlassDialog">
+        <item name="android:windowBackground">@drawable/glass_stream</item>
+        <item name="android:windowBlurBehindEnabled">false</item>
+        <item name="android:windowBlurBehindRadius">0dp</item>
+    </style>
+
+    <style name="GlassStreamTheme" parent="AppTheme">
+        <item name="alertDialogTheme">@style/GlassStreamDialog</item>
+        <item name="android:alertDialogTheme">@style/GlassStreamDialog</item>
     </style>
 
     <style name="StreamBaseTheme" parent="AppBaseTheme">
@@ -49,14 +124,29 @@
         <item name="colorButtonNormal">@android:color/white</item>
     </style>
 
-    <style name="SettingsTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:colorBackground">@android:color/transparent</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+    <style name="SettingsTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/glass_accent</item>
+        <item name="colorOnPrimary">@color/glass_on_accent</item>
+        <item name="colorAccent">@color/glass_accent</item>
+        <item name="android:colorAccent">@color/glass_accent</item>
+        <item name="colorControlActivated">@color/glass_accent</item>
+        <item name="android:textColorPrimary">@color/glass_ink</item>
+        <item name="android:textColorSecondary">@color/glass_sub</item>
+        <item name="android:textColorAlertDialogListItem">@color/glass_ink</item>
+        <item name="colorControlNormal">@color/glass_sub</item>
+        <item name="android:colorBackground">@color/glass_sky_mid</item>
+        <item name="android:windowBackground">@drawable/glass_sky</item>
+        <item name="android:statusBarColor">@color/glass_status_bar</item>
+        <item name="android:navigationBarColor">@color/glass_nav_bar</item>
+        <item name="android:windowLightStatusBar">@bool/glass_day</item>
+        <item name="android:windowLightNavigationBar">@bool/glass_day</item>
+        <item name="alertDialogTheme">@style/GlassDialog</item>
+        <item name="android:alertDialogTheme">@style/GlassDialog</item>
     </style>
 
-    <style name="ExternalDisplayControllerTheme" parent="AppTheme">
+    <style name="ExternalDisplayControllerTheme" parent="AppBaseTheme">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>

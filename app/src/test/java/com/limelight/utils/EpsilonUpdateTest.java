@@ -56,4 +56,11 @@ public class EpsilonUpdateTest {
             }
         }
     }
+
+    @Test
+    public void notesShownWithoutMarkdown() {
+        assertEquals("English\n• New: a thing. Kept 5 * 3\n  • epsilon.apk: the app\nthe page (https://x.org/a)",
+                EpsilonUpdate.plainNotes("## **English**\r\n- **New:** a thing. Kept 5 * 3\r\n  * `epsilon.apk`: the app\n[the page](https://x.org/a)"));
+        assertEquals("", EpsilonUpdate.plainNotes(""));
+    }
 }

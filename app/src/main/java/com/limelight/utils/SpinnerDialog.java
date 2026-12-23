@@ -75,7 +75,7 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
 
         if (progress == null)
         {
-            progress = new ProgressDialog(activity);
+            progress = new ProgressDialog(Glass.forDialog(activity));
 
             progress.setTitle(title);
             progress.setMessage(message);

@@ -87,8 +87,6 @@ public class NvHTTP {
     private OkHttpClient httpClientLongConnectTimeout;
     private OkHttpClient httpClientLongConnectNoReadTimeout;
     private OkHttpClient httpClientShortConnectTimeout;
-    private OkHttpClient httpClientBitrate;   // pocasolta: live bitrate calls
-    public static final int BITRATE_TIMEOUT = 1500;
 
     private X509TrustManager defaultTrustManager;
     private X509TrustManager trustManager;
@@ -198,15 +196,6 @@ public class NvHTTP {
 
         httpClientLongConnectNoReadTimeout = httpClientLongConnectTimeout.newBuilder()
                 .readTimeout(0, TimeUnit.MILLISECONDS)
-                .build();
-
-        // pocasolta: live bitrate calls happen while the link is struggling: give up fast (the next tick sends the newest
-        // value anyway). No kept-alive connection: performAndroidTlsHack makes a new socket factory per call, so
-        // OkHttp could never reuse one.
-        httpClientBitrate = httpClientLongConnectTimeout.newBuilder()
-                .connectTimeout(BITRATE_TIMEOUT, TimeUnit.MILLISECONDS)
-                .readTimeout(BITRATE_TIMEOUT, TimeUnit.MILLISECONDS)
-                .callTimeout(BITRATE_TIMEOUT + 500, TimeUnit.MILLISECONDS)
                 .build();
     }
 
@@ -823,16 +812,6 @@ public class NvHTTP {
     String executePairingChallenge() throws HostHttpResponseException, IOException {
         return openHttpConnectionToString(httpClientLongConnectTimeout, getHttpsUrl(true),
                 "pair", "updateState=1&phrase=pairchallenge");
-    }
-
-    /**
-     * pocasolta: asks the PC (apollo-pocasolta's GET /bitrate) to change the running stream's encoder bitrate.
-     * Returns the kbps the PC took. Throws HostHttpResponseException with the PC's code (404 = no stream for this
-     * client, 429 = raised again within 2 s, 403 = no permission) or FileNotFoundException (PC without the patch).
-     */
-    public int setStreamBitrate(int kbps) throws IOException, XmlPullParserException {
-        String xml = openHttpConnectionToString(httpClientBitrate, getHttpsUrl(true), "bitrate", "bitrate=" + kbps);
-        return parseBitrateReply(xml);
     }
 
     /** Epsilon build 7: connect + TLS handshake timeout for a live-bitrate connection (a choked link answers late). */

@@ -17,6 +17,7 @@ import android.os.Vibrator;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import com.limelight.utils.GlassActivity;
 import androidx.core.content.FileProvider;
 import androidx.fragment.app.DialogFragment;
 import androidx.preference.CheckBoxPreference;
@@ -65,7 +66,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Map;
 
-public class StreamSettings extends AppCompatActivity {
+public class StreamSettings extends GlassActivity {
     private PreferenceConfiguration previousPrefs;
     private int previousDisplayPixelCount;
 
@@ -75,6 +76,10 @@ public class StreamSettings extends AppCompatActivity {
     static DisplayCutout displayCutoutP;
 
     void reloadSettings() {
+        reloadSettings(false);
+    }
+
+    private void reloadSettings(boolean now) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
@@ -83,15 +88,21 @@ public class StreamSettings extends AppCompatActivity {
                 this,
                 PreferenceManager.getDefaultSharedPreferences(this)
         ));
-        getSupportFragmentManager().beginTransaction().replace(
-                R.id.stream_settings, prefsFragment
-        ).commitAllowingStateLoss();
+        androidx.fragment.app.FragmentTransaction change = getSupportFragmentManager().beginTransaction().replace(
+                R.id.stream_settings, prefsFragment);
+        if (now) {
+            change.commitNowAllowingStateLoss();
+        } else {
+            change.commitAllowingStateLoss();
+        }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 //        setTheme(R.style.AppTheme);
-        super.onCreate(savedInstanceState);
+        // Nothing to restore: reloadSettings() builds the list anew. Android can't rebuild the old one (its fragment
+        // takes an argument), so with the saved state the app crashed here after a display size change.
+        super.onCreate(null);
 
         previousPrefs = PreferenceConfiguration.readPreferences(this);
 
@@ -117,7 +128,8 @@ public class StreamSettings extends AppCompatActivity {
             }
         }
 
-        reloadSettings();
+        // Before the first frame: added after it, an empty screen slid in and the settings popped up at the end
+        reloadSettings(true);
     }
 
     @Override
@@ -154,7 +166,7 @@ public class StreamSettings extends AppCompatActivity {
                 startActivity(intent, null);
             } else {
                 if (newPrefs.language == PreferenceConfiguration.DEFAULT_LANGUAGE) {
-                    Toast.makeText(this, "Language has been reset to default, please restart the app!", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, R.string.language_reset_restart, Toast.LENGTH_LONG).show();
                     System.exit(0);
                 }
             }
@@ -173,7 +185,30 @@ public class StreamSettings extends AppCompatActivity {
         return name + "\n" + c.getString(R.string.pocasolta_favour_estimate, parts[0], parts[1]);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        com.limelight.utils.EpsilonUpdate.settingsOnScreen(this, true);
+    }
+
+    @Override
+    protected void onPause() {
+        com.limelight.utils.EpsilonUpdate.settingsOnScreen(this, false);
+        super.onPause();
+    }
+
     public static class SettingsFragment extends PreferenceFragmentCompat {
+        /** Long names on two lines instead of cut off with "..". */
+        private static void wrapTitles(androidx.preference.PreferenceGroup group) {
+            for (int i = 0; i < group.getPreferenceCount(); i++) {
+                Preference p = group.getPreference(i);
+                p.setSingleLineTitle(false);
+                if (p instanceof androidx.preference.PreferenceGroup) {
+                    wrapTitles((androidx.preference.PreferenceGroup) p);
+                }
+            }
+        }
+
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
@@ -339,6 +374,20 @@ public class StreamSettings extends AppCompatActivity {
             return view;
         }
 
+        @NonNull
+        @Override
+        public androidx.recyclerview.widget.RecyclerView onCreateRecyclerView(@NonNull LayoutInflater inflater, @NonNull ViewGroup parent, Bundle savedInstanceState) {
+            androidx.recyclerview.widget.RecyclerView list = super.onCreateRecyclerView(inflater, parent, savedInstanceState);
+            list.addItemDecoration(new com.limelight.utils.GlassGroups(requireContext()));
+            return list;
+        }
+
+        @Override
+        public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+            super.onViewCreated(view, savedInstanceState);
+            setDivider(null);   // the cards separate the categories
+        }
+
         public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState, boolean unused) {
             return super.onCreateView(inflater, container, savedInstanceState);
         }
@@ -351,6 +400,7 @@ public class StreamSettings extends AppCompatActivity {
         public void initializePreferences() {
             addPreferencesFromResource(R.xml.preferences);
             PreferenceScreen screen = getPreferenceScreen();
+            wrapTitles(screen);
 
             AppCompatActivity activity = (AppCompatActivity) requireActivity();
             PackageManager pm = activity.getPackageManager();

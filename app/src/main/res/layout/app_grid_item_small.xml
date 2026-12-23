@@ -8,7 +8,9 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_margin="5dp"
-        app:cardCornerRadius="6dp"
+        android:foreground="@drawable/glass_rim_small"
+        app:cardBackgroundColor="@color/glass_solid"
+        app:cardCornerRadius="10dp"
         app:cardElevation="4dp"
         app:cardMaxElevation="4dp">
 
@@ -40,6 +42,7 @@
                 android:gravity="center|center_vertical"
                 android:background="#00FFFFFF"
                 android:textAlignment="center"
+                android:textColor="@color/glass_on_blank_cover"
                 android:textSize="14sp" />
         </RelativeLayout>
 

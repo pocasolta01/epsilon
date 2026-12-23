@@ -6,6 +6,12 @@
         <item name="android:forceDarkAllowed">false</item>
     </style>
 
+    <style name="GlassBaseTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="popupMenuBackground">@drawable/glass_popup</item>
+    </style>
+
     <style name="SettingsTheme" parent="AppTheme">
     </style>
 </resources>

@@ -414,6 +414,9 @@ public class MoonBridge {
     // The RTT is in the top 32 bits, and the RTT variance is in the bottom 32 bits
     public static native long getEstimatedRttInfo();
 
+    // Epsilon: when the PC captured the frame being submitted (90 kHz); only valid inside submitDecodeUnit
+    public static native int getLastRtpTimestamp();
+
     // Epsilon (pocasolta): fills 8 RTP video counters since the stream started (see simplejni.c): video packets,
     // FEC packets, FEC-recovered packets, unrecoverable FEC blocks, out-of-sequence, invalid, invalid FEC, bytes.
     public static native boolean getRtpVideoStats(int[] out);

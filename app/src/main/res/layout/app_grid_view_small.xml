@@ -9,4 +9,6 @@
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:clipToPadding="false"
+    android:drawSelectorOnTop="true"
+    android:listSelector="@drawable/glass_selector_app_small"
     android:gravity="center"/>

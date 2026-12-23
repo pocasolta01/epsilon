@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Epsilon build 7/8: gets /bitrate requests to the PC while the link is choked.
@@ -128,7 +129,8 @@ public class PocasoltaBitrateLink {
     int dialsDone, dialsStarted, warmUsed, coldUsed, dialFailures, maxReady;
 
     public PocasoltaBitrateLink(Dialer dialer, Listener listener, Units units) {
-        this(dialer, listener, units, System::currentTimeMillis, WARM_REFRESH_MS, WARM_MAX_AGE_MS);
+        // Not the wall clock: when that is set back, connections would never count as old
+        this(dialer, listener, units, () -> System.nanoTime() / 1_000_000L, WARM_REFRESH_MS, WARM_MAX_AGE_MS);
     }
 
     PocasoltaBitrateLink(Dialer dialer, Listener listener, Units units, Clock clock, long refreshMs, long maxAgeMs) {
@@ -269,11 +271,11 @@ public class PocasoltaBitrateLink {
                 conn.send(host);
             } catch (IOException e) {
                 conn.close();
-                replies.execute(() -> listener.onReply(fs, fk, fw, 0, e, 0, false));
+                answer(() -> listener.onReply(fs, fk, fw, 0, e, 0, false));
                 continue;
             }
             listener.onSent(s, k, host, w, isWarm, waited);
-            replies.execute(() -> {
+            boolean waiting = answer(() -> {
                 int taken = 0;
                 Exception err = null;
                 try {
@@ -286,6 +288,19 @@ public class PocasoltaBitrateLink {
                 }
                 listener.onReply(fs, fk, fw, taken, err, clock.now() - t0, true);
             });
+            if (!waiting) {
+                conn.close();
+            }
+        }
+    }
+
+    /** Runs r on a reply thread; false = the stream ended meanwhile (close() can come while a request is being written). */
+    private boolean answer(Runnable r) {
+        try {
+            replies.execute(r);
+            return true;
+        } catch (RejectedExecutionException e) {
+            return false;
         }
     }
 
@@ -319,8 +334,9 @@ public class PocasoltaBitrateLink {
                     lastDialStart = now;
                     final long t0 = now;
                     dials.execute(() -> dialOne(t0));
-                } else {
-                    waitQuietly(WARM_POLL_MS);
+                } else if (toClose.isEmpty()) {   // else close those first (outside the lock), then look again
+                    // Nothing to keep ready or to send: sleep until setWarm() or request() (a fixed bitrate, a PC without /bitrate)
+                    waitQuietly(warming || demand ? WARM_POLL_MS : 0);
                 }
             }
             closeAll(toClose);

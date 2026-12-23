@@ -441,6 +441,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         if (
                 prefConfig.videoScaleMode == PreferenceConfiguration.ScaleMode.STRETCH ||
+                        prefConfig.videoScaleMode == PreferenceConfiguration.ScaleMode.FILL ||
                         shouldIgnoreInsetsForResolution(displayWidth, displayHeight)
         ) {
             // Allow the activity to layout under notches if the fill-screen option
@@ -625,11 +626,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                     if (!willStreamHdr) {
                         // Nope, no HDR for us :(
-                        Toast.makeText(this, "Display does not support HDR10", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, R.string.hdr_display_unsupported, Toast.LENGTH_LONG).show();
                     }
                 }
                 else {
-                    Toast.makeText(this, "HDR requires Android 7.0 or later", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, R.string.hdr_needs_android7, Toast.LENGTH_LONG).show();
                 }
             }
         }
@@ -674,23 +675,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 glPrefs.glRenderer,
                 this);
 
-// --- Force tight thresholds (prefConfig.forceTightThresholds) ---
-        try {
-            boolean forceTight = false;
-            if (prefConfig != null) {
-                try {
-                    java.lang.reflect.Field f = prefConfig.getClass().getDeclaredField("forceTightThresholds");
-                    f.setAccessible(true);
-                    Object v = f.get(prefConfig);
-                    if (v instanceof Boolean) forceTight = (Boolean) v;
-                } catch (Throwable ignored) {}
-            }
-            try { decoderRenderer.setForceTightThresholds(forceTight); } catch (Throwable ignored) {}
-            if (forceTight) {
-                LimeLog.info("ForceTightThresholds enabled: using vsync-based thresholds on all devices");
-            }
-        } catch (Throwable ignored) {}
-
 // --- latency profile selection ---
         try {
             if (prefConfig != null && prefConfig.preferLowerDelays) {
@@ -711,16 +695,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 // Don't stream HDR if the decoder can't support it
         if (willStreamHdr && !decoderRenderer.isHevcMain10Hdr10Supported() && !decoderRenderer.isAv1Main10Supported()) {
             willStreamHdr = false;
-            Toast.makeText(this, "Decoder does not support HDR10 profile", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.hdr_decoder_unsupported, Toast.LENGTH_LONG).show();
         }
         // Display a message to the user if HEVC was forced on but we still didn't find a decoder
         if (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_HEVC && !decoderRenderer.isHevcSupported()) {
-            Toast.makeText(this, "No HEVC decoder found", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.no_hevc_decoder, Toast.LENGTH_LONG).show();
         }
 
         // Display a message to the user if AV1 was forced on but we still didn't find a decoder
         if (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 && !decoderRenderer.isAv1Supported()) {
-            Toast.makeText(this, "No AV1 decoder found", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.no_av1_decoder, Toast.LENGTH_LONG).show();
         }
 
         // H.264 is always supported
@@ -753,6 +737,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Set to the optimal mode for streaming
         float displayRefreshRate = prepareDisplayForRendering(currentDisplay);
         LimeLog.info("Display refresh rate: "+displayRefreshRate);
+        decoderRenderer.setChosenScreenRate(displayRefreshRate);
 
         // If the user requested frame pacing using a capped FPS, we will need to change our
         // desired FPS setting here in accordance with the active display refresh rate.
@@ -883,6 +868,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 // Der Decoder erhält die jeweils aktive Oberfläche vom Container
                 decoderRenderer.setRenderTarget(streamContainer.getSurface());
+                decoderRenderer.setStreamView(streamContainer.getSurfaceView());
 
                 // Starten Sie die NvConnection
                 conn.start(new AndroidAudioRenderer(Game.this, prefConfig.playHostAudio),
@@ -1735,6 +1721,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
+
+        // Its threads run from onCreate; a stream that never connected doesn't pass through stopConnection()
+        if (pocasoltaBitrate != null) {
+            pocasoltaBitrate.stop();
+        }
 
         if (prefConfig.enableFullExDisplay) handleDisplayRemoved();
 
@@ -4029,7 +4020,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
         final com.limelight.utils.PocasoltaBitrate pb = pocasoltaBitrate;
-        Context themed = new android.view.ContextThemeWrapper(dialogContext, getApplicationInfo().theme);
+        Context themed = com.limelight.utils.Glass.stream(dialogContext);
         float dp = getResources().getDisplayMetrics().density;
 
         LinearLayout box = new LinearLayout(themed);
@@ -4042,6 +4033,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         final int maxKbps = Math.max(pb.getMax(), 150000);
         final SeekBar bar = new SeekBar(themed);
         bar.setMax((maxKbps - minKbps) / stepKbps);
+        bar.setKeyProgressIncrement(Math.max(1, 1000 / stepKbps));   // arrow keys: 1 Mbps; Android's own step was 7.5
         bar.setProgress(Math.max(0, (pb.getMax() - minKbps) / stepKbps));
         final TextView nowText = new TextView(themed);
         nowText.setAlpha(0.7f);
@@ -4091,32 +4083,33 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         });
 
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            private boolean dragging;
+
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 show.run();
+                if (fromUser && !dragging) {
+                    // Keys, gamepad or a screen reader: once they pause
+                    seekBar.removeCallbacks(pick);
+                    seekBar.postDelayed(pick, 300);
+                }
             }
 
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
+                dragging = true;
             }
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
+                dragging = false;
                 pick.run();
             }
         });
-        bar.setOnKeyListener((v, keyCode, event) -> {
-            // D-pad / gamepad: apply when the key is let go
-            if (event.getAction() == KeyEvent.ACTION_UP && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-                pick.run();
-            }
-            return false;
-        });
+        // Only the user changes it while the dialog is open: by tap, swipe or gamepad
         autoSwitch.setOnCheckedChangeListener((b, on) -> {
-            if (b.isPressed()) {
-                pb.setAuto(on);
-                show.run();
-            }
+            pb.setAuto(on);
+            show.run();
         });
 
         box.addView(value);
@@ -4147,11 +4140,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         box.addView(note);
 
-        android.widget.ScrollView scroll = new android.widget.ScrollView(themed);   // a phone on its side is short
-        scroll.addView(box);
         new AlertDialog.Builder(themed)
                 .setTitle(R.string.pocasolta_bitrate_title)
-                .setView(scroll)
+                .setView(UiHelper.scrolling(themed, box))   // a phone on its side is short
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }
@@ -4330,7 +4321,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         final MouseModeOption[] optionArray = options.toArray(new MouseModeOption[0]);
 
-        new AlertDialog.Builder(context)
+        new AlertDialog.Builder(com.limelight.utils.Glass.stream(context))
                 .setTitle(getString(R.string.game_menu_select_mouse_mode))
                 .setItems(labels, (dialog, which) -> {
                     dialog.dismiss();
@@ -4440,7 +4431,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else {
             context = this;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        AlertDialog.Builder builder = new AlertDialog.Builder(com.limelight.utils.Glass.stream(context));
         builder.setTitle(R.string.game_dialog_title_quit_confirm);
         builder.setMessage(R.string.game_dialog_message_quit_confirm);
 
