@@ -379,6 +379,20 @@ public class StreamSettings extends GlassActivity {
         public androidx.recyclerview.widget.RecyclerView onCreateRecyclerView(@NonNull LayoutInflater inflater, @NonNull ViewGroup parent, Bundle savedInstanceState) {
             androidx.recyclerview.widget.RecyclerView list = super.onCreateRecyclerView(inflater, parent, savedInstanceState);
             list.addItemDecoration(new com.limelight.utils.GlassGroups(requireContext()));
+            // pocasolta: AndroidX cuts a description after 10 lines, which large text on a narrow phone passes
+            list.addOnChildAttachStateChangeListener(new androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener() {
+                @Override
+                public void onChildViewAttachedToWindow(@NonNull View row) {
+                    android.widget.TextView summary = row.findViewById(android.R.id.summary);
+                    if (summary != null && summary.getMaxLines() == 10) {
+                        summary.setMaxLines(Integer.MAX_VALUE);
+                    }
+                }
+
+                @Override
+                public void onChildViewDetachedFromWindow(@NonNull View row) {
+                }
+            });
             return list;
         }
 
@@ -924,6 +938,10 @@ public class StreamSettings extends GlassActivity {
                 favour.setEntries(names);
                 favour.setEntryValues(keys);
             }
+
+            // pocasolta: what each choice changes and costs, under its name. After every change to the lists above.
+            ChoiceNotes.apply(activity, getPreferenceManager());
+            ChoiceNotes.nativeResolutions(activity, findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING));
 
             // pocasolta: updates from Epsilon's GitHub releases, only when tapped
             _pref = findPreference("pref_check_update");

@@ -39,6 +39,8 @@ software under the GNU GPL v3, with no warranty.
   1024, so fewer packets per frame.
 - **Profiles follow your main settings:** a profile keeps only what you changed in it. Those settings are marked, and
   one tap takes them back to the main ones.
+- **Settings that explain themselves:** the main lists say under each choice what it changes and what it costs, from what was measured
+  or what the code does (English and Spanish; other languages show the new lines in English).
 - **Overlay line:** `Bitrate: auto 25 Mbps` / `manual` / `fixed`.
 - **Newer Moonlight core and fixes:** moonlight-common-c from December 2026 (faster FEC repair on ARM, better recovery
   after lost frames, about 40 race and crash fixes), plus 10 fixes from Moonlight for Android: rumble on new Android,
@@ -116,7 +118,7 @@ real devices by pocasolta.
 
 ## Tested on
 
-Tests by pocasolta, December 2026, Epsilon builds 3 to 15 with Apollo (pocasolta build) 2 to 5.
+Tests by pocasolta, December 2026, Epsilon builds 3 to 16 with Apollo (pocasolta build) 2 to 5.
 
 **Equipment**
 
@@ -154,6 +156,8 @@ Tests by pocasolta, December 2026, Epsilon builds 3 to 15 with Apollo (pocasolta
 | Public release from this page | A16 | APK and Windows zip SHA-256 matched; installed beside another copy; native stream with no bars, 0 lost, RTT 2–11 ms; "Check for updates": up to date |
 | Every stream setting, moving picture, 120 fps (builds 14 and 15) | S26 Ultra (103 streams), Tab S10 Ultra (105 streams) | S26: 107–116 frames a second seen on default settings, 19–28 ms from arriving to being seen. Tab S10 Ultra: 91–107 with build 14, 104–109 with build 15's Automatic "One screen refresh per frame" |
 | 50 starts in a row from a game's shortcut (build 15) | A16 | 50 of 50 connected |
+| Warp Drive with a fixed bitrate, 720p60, 15 Mbps (builds 15 and 16) | Emulator | Build 15 fell from 12.7 to 6.8 Mbps about 5 s in; build 16 stays at 13 Mbps, and Warp 2 too |
+| Warp against Default, delay inside the phone, one recorded 120 fps stream replayed (test build of 15) | S26 Ultra, 4 rounds | From arriving to seen: Default 20 ms, Warp Drive 17 ms, Warp 2 16 ms, with the PC sending the normal 120 frames a second |
 | Forced decoder failure (build 15) | Tab S10 Ultra | 15 frames lost, then the stream carried on |
 | Unit tests for the new code | PC | 92 of 92 pass (update check 4, connections 12, climb gate 13, FEC signal 18, bitrate rules 6, favour 6, PC units 4, first-run setup 6, frame timing 12, decoder restart 3, packet size 2, profiles 6) |
 
@@ -167,7 +171,8 @@ bitrate, keyboard capture.
   settings. Seen on the Galaxy A16 at 90 fps and the Galaxy Tab S10 Ultra at 120 fps. No fix yet.
 - At 60 or 90 fps on a 120 Hz screen the picture arrives sooner but moves less evenly. "Allow refresh rate reduction" in
   Settings gives the steadier, slower way.
-- "Video frame pacing" only has an effect with Warp: every other choice plays as Balanced, as in Artemis 20.2.6.
+- "Video frame pacing" has three choices: Default, Warp Drive and Warp 2. The four others of Artemis 20.2.6 all played the
+  same, so they are now one, "Default".
 - After a cut, automatic bitrate can stay lower than the link needs for a while: when the connection's own delay rises
   for good, "prefer latency" waited ~20 s before climbing. On Wi-Fi it may cut on small RTT rises with no loss.
 - "Prefer visual quality" accepts clearly more delay on a slow connection (around 5 Mbps).

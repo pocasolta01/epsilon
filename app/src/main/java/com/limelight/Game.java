@@ -769,7 +769,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         pocasoltaBitrate = new com.limelight.utils.PocasoltaBitrate(this, httpConn, host, getIntent().getStringExtra(EXTRA_PC_UUID),
                 isMetered ? prefConfig.meteredBitrate : prefConfig.bitrate, prefConfig.pocasoltaAutoBitrate,
                 com.limelight.utils.PocasoltaFavour.of(prefConfig.autoFavour), Math.round(prefConfig.fps),
-                prefConfig.audioConfiguration.channelCount,
+                prefConfig.framePacingWarpFactor, prefConfig.audioConfiguration.channelCount,
                 text -> runOnUiThread(() -> Toast.makeText(Game.this, text, Toast.LENGTH_LONG).show()));
         decoderRenderer.setPocasoltaBitrate(pocasoltaBitrate);
 
@@ -4315,15 +4315,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         options.add(new MouseModeOption(-1, getString(R.string.toggle_local_mouse_cursor)));
 
-        String[] labels = new String[options.size()];
+        // pocasolta: the same line under each mode as in Settings
+        CharSequence[] labels = new CharSequence[options.size()];
         for (int i = 0; i < options.size(); i++) {
-            labels[i] = options.get(i).label;
+            labels[i] = com.limelight.preferences.ChoiceNotes.row(options.get(i).label, com.limelight.preferences.ChoiceNotes.note(
+                    this, com.limelight.preferences.ChoiceNotes.MOUSE_MODE, String.valueOf(options.get(i).index)));
         }
         final MouseModeOption[] optionArray = options.toArray(new MouseModeOption[0]);
 
-        new AlertDialog.Builder(com.limelight.utils.Glass.stream(context))
-                .setTitle(getString(R.string.game_menu_select_mouse_mode))
-                .setItems(labels, (dialog, which) -> {
+        AlertDialog.Builder modes = new AlertDialog.Builder(com.limelight.utils.Glass.stream(context));
+        modes.setTitle(getString(R.string.game_menu_select_mouse_mode))
+                .setAdapter(new android.widget.ArrayAdapter<>(modes.getContext(), R.layout.glass_item_row, labels), (dialog, which) -> {
                     dialog.dismiss();
                     MouseModeOption selected = optionArray[which];
                     if (selected.index == -1) {

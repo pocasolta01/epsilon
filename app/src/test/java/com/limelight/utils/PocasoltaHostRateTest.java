@@ -1,6 +1,7 @@
 package com.limelight.utils;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -36,6 +37,48 @@ public class PocasoltaHostRateTest {
         assertTrue("Apollo's /bitrate takes 500 and up", stereo.toHost(PocasoltaBitrate.MIN_KBPS) >= 500);
         // 5.1 at normal quality: 96 x 6 = 576
         assertEquals(64000 - 576 - 500, PocasoltaHostRate.forChannels(6).toHost(80000));
+    }
+
+    @Test
+    public void warpIsMultipliedAsAtTheStart() {
+        // Real Apollo log, 60000 at 120 fps: Warp starts at 94988 and Warp 2 at 190988; both fell to 46988 after ~5 s
+        assertEquals(46988, stereo.toHost(60000));
+        assertEquals(94988, PocasoltaHostRate.forChannels(2).warp(2, 120).toHost(60000));
+        assertEquals(190988, PocasoltaHostRate.forChannels(2).warp(4, 120).toHost(60000));
+        assertEquals("no Warp", 46988, PocasoltaHostRate.forChannels(2).warp(0, 120).toHost(60000));
+        for (int factor : new int[] {2, 4}) {
+            PocasoltaHostRate w = PocasoltaHostRate.forChannels(2).warp(factor, 120);
+            for (int k = 500; k <= 150000; k += 77) {
+                assertEquals(w.toHost(k), w.toHost(w.toClient(w.toHost(k))));
+                assertTrue(Math.abs(w.toClient(w.toHost(k)) - k) <= 1);
+            }
+        }
+    }
+
+    @Test
+    public void warpFactorStaysWhileThePcSendsTheNormalRate() {
+        PocasoltaHostRate w = PocasoltaHostRate.forChannels(2).warp(2, 120);
+        // 120 fps, a late tick, and a queue let go after a stall: never three seconds over
+        int[][] seconds = {{120, 1000}, {126, 1000}, {240, 2000}, {0, 1000}, {240, 1000}, {190, 1000}, {120, 1000}, {200, 1000}, {60, 1000}};
+        for (int[] s : seconds) {
+            assertFalse(w.update(s[0], s[1]));
+        }
+        assertEquals(94988, w.toHost(60000));
+    }
+
+    @Test
+    public void warpFactorGoesWhenThePcSendsTheExtraFrames() {
+        // Apollo with "limit framerate" off: 240 fps arrive and the start bitrate wasn't multiplied
+        PocasoltaHostRate w = PocasoltaHostRate.forChannels(2).warp(2, 120);
+        assertFalse(w.update(240, 1000));
+        assertFalse(w.update(238, 1000));
+        assertTrue(w.update(241, 1000));
+        assertEquals(46988, w.toHost(60000));
+        assertFalse("said once", w.update(240, 1000));
+        // Without Warp a fast stream changes nothing
+        for (int i = 0; i < 5; i++) {
+            assertFalse(stereo.update(500, 1000));
+        }
     }
 
     @Test

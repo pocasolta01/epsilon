@@ -66,6 +66,7 @@
         <item name="android:textColorAlertDialogListItem">@color/glass_ink</item>
         <item name="textColorAlertDialogListItem">@color/glass_ink</item>
         <item name="android:windowBackground">@drawable/glass_dialog</item>
+        <item name="alertDialogStyle">@style/GlassAlert</item>
         <item name="buttonBarButtonStyle">@style/GlassDialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/GlassDialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/GlassDialogButton</item>
@@ -79,6 +80,10 @@
         <!-- Android 12+: the whole screen behind, because a blur of the dialog alone would also cover its shadow -->
         <item name="android:windowBlurBehindEnabled">true</item>
         <item name="android:windowBlurBehindRadius">20dp</item>
+    </style>
+
+    <style name="GlassAlert" parent="AlertDialog.AppCompat">
+        <item name="singleChoiceItemLayout">@layout/glass_choice_row</item>
     </style>
 
     <style name="GlassDialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">

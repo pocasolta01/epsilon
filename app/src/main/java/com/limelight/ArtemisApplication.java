@@ -20,5 +20,11 @@ public class ArtemisApplication extends Application {
         if (!profilesManager.load(this)) {
             Toast.makeText(this, R.string.profile_manager_failed_to_load, Toast.LENGTH_LONG).show();
         }
+        // Never fatal either: the old choices still play the same, the list just has none marked
+        try {
+            profilesManager.mergeFramePacing(this);
+        } catch (RuntimeException e) {
+            LimeLog.warning("Epsilon: old frame pacing choices not merged: " + e);
+        }
     }
 }

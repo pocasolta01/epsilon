@@ -102,6 +102,26 @@ public class ProfilesManager {
         return true;
     }
 
+    /**
+     * The frame pacing choices that became "Default" (PreferenceConfiguration.mergedFramePacing), in the main settings and
+     * in every profile, so the lists have a choice to mark. A profile keeps its own value as its own. The profiles are
+     * only changed in memory: the file follows with the next save.
+     */
+    public void mergeFramePacing(Context context) {
+        String key = PreferenceConfiguration.FRAME_PACING_PREF_STRING;
+        SharedPreferences main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        Object saved = main.getAll().get(key);
+        if (saved instanceof String && !saved.equals(PreferenceConfiguration.mergedFramePacing((String) saved))) {
+            main.edit().putString(key, PreferenceConfiguration.mergedFramePacing((String) saved)).apply();
+        }
+        for (SettingsProfile p : profiles.values()) {
+            Object own = p.getOptions() == null ? null : p.getOptions().get(key);
+            if (own instanceof String) {
+                p.getOptions().put(key, PreferenceConfiguration.mergedFramePacing((String) own));
+            }
+        }
+    }
+
     private static final int DATA_VERSION = 2;
 
     /**

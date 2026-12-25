@@ -89,7 +89,7 @@ public class PreferenceConfiguration {
     private static final String FLIP_FACE_BUTTONS_PREF_STRING = "checkbox_flip_face_buttons";
 //    static final String TOUCHSCREEN_TRACKPAD_PREF_STRING = "checkbox_touchscreen_trackpad";
     private static final String LATENCY_TOAST_PREF_STRING = "checkbox_enable_post_stream_toast";
-    private static final String FRAME_PACING_PREF_STRING = "frame_pacing";
+    public static final String FRAME_PACING_PREF_STRING = "frame_pacing";
     private static final String LOW_LATENCY_FRAME_BALANCE_PREF_STRING = "pref_low_latency_frame_balance";
     private static final String ABSOLUTE_MOUSE_MODE_PREF_STRING = "checkbox_absolute_mouse_mode";
     private static final String ENABLE_AUDIO_FX_PREF_STRING = "checkbox_enable_audiofx";
@@ -646,6 +646,16 @@ public class PreferenceConfiguration {
         // default true: favor lower delay unless user opts out
         return prefs.getBoolean(LOW_LATENCY_FRAME_BALANCE_PREF_STRING, false);
     }
+
+    /**
+     * pocasolta: up to version 15 the list also had "balanced", "cap-fps" and "smoothness". Game.java plays every stream
+     * with balanced pacing, so they were the same as "latency", and the list now has one choice for the four: "Default",
+     * saved as "latency" (the default all along, which older versions know too).
+     */
+    public static String mergedFramePacing(String saved) {
+        return "balanced".equals(saved) || "cap-fps".equals(saved) || "smoothness".equals(saved) ? DEFAULT_FRAME_PACING : saved;
+    }
+
 private static int getFramePacingValue(Context context) {
         SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
 
@@ -654,7 +664,7 @@ private static int getFramePacingValue(Context context) {
             boolean legacyNeverDropFrames = prefs.getBoolean(LEGACY_DISABLE_FRAME_DROP_PREF_STRING, false);
             prefs.edit()
                     .remove(LEGACY_DISABLE_FRAME_DROP_PREF_STRING)
-                    .putString(FRAME_PACING_PREF_STRING, legacyNeverDropFrames ? "balanced" : "latency")
+                    .putString(FRAME_PACING_PREF_STRING, mergedFramePacing(legacyNeverDropFrames ? "balanced" : "latency"))
                     .apply();
         }
 

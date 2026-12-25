@@ -104,7 +104,7 @@ public class PocasoltaBitrate {
     private volatile boolean poorState;  // poor now (until moonlight-common-c says okay again)
 
     // Controller state (handler thread only)
-    private long startMs;
+    private long startMs, lastStepMs;
     private volatile long lastSendMs;   // written by the send thread too
     private final PocasoltaFecSignal fec = new PocasoltaFecSignal();   // build 5: FEC recoveries (handler thread only)
     private final int[] rtpStats = new int[8];
@@ -121,7 +121,7 @@ public class PocasoltaBitrate {
     private final int hostLive;       // what that key said at the start of this stream
 
     public PocasoltaBitrate(Context ctx, NvHTTP http, String host, String hostId, int ceilingKbps, boolean autoOn,
-                     PocasoltaFavour favour, int fps, int audioChannels, Listener listener) {
+                     PocasoltaFavour favour, int fps, int warpFactor, int audioChannels, Listener listener) {
         this.ctx = ctx.getApplicationContext();
         this.texts = ctx.getResources();
         this.http = http;
@@ -167,7 +167,7 @@ public class PocasoltaBitrate {
         thread = new HandlerThread("PocasoltaBitrate");
         thread.start();
         handler = new Handler(thread.getLooper());
-        units = PocasoltaHostRate.forChannels(audioChannels);
+        units = PocasoltaHostRate.forChannels(audioChannels).warp(warpFactor, fps);
         link = http != null ? new PocasoltaBitrateLink(http.bitrateDialer(), linkListener, units) : null;
         Log.i(TAG, "net=" + netKey + " ceiling=" + ceiling + " floor=" + floor + " start=" + start
                 + (startLearned ? " (learned " + learned + (cleanEnd ? ", clean" : "") + ")" : "") + " auto=" + autoOn + " favour=" + favour.key
@@ -236,7 +236,7 @@ public class PocasoltaBitrate {
     public void start() {
         handler.post(() -> {
             running = true;
-            startMs = rules.lastChangeMs = lastStatsMs = SystemClock.uptimeMillis();
+            startMs = lastStepMs = rules.lastChangeMs = lastStatsMs = SystemClock.uptimeMillis();
             lastSendMs = startMs;
             updateWarm();
             handler.postDelayed(tick, TICK_MS);
@@ -393,6 +393,8 @@ public class PocasoltaBitrate {
         }
         boolean poor = poorFlag;
         poorFlag = false;
+        boolean extraFrames = units.update(frames, now - lastStepMs);
+        lastStepMs = now;
 
         long rttInfo = MoonBridge.getEstimatedRttInfo();
         int rtt = rttInfo == -1 ? -1 : (int) (rttInfo >> 32);
@@ -438,6 +440,13 @@ public class PocasoltaBitrate {
 
         if (!supported) {
             return;
+        }
+        if (extraFrames) {
+            Log.i(TAG, "warp: the PC sends the extra frames too, its bitrate isn't multiplied");
+            if (lastReqSeq != 0) {
+                request(want, "warp");   // what was sent so far was too high
+                return;
+            }
         }
         if (!auto) {
             resendIfDue(now);
